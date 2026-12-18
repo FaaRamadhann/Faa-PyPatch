@@ -1,0 +1,321 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+31+   - Teks operasi dipertahankan apa adanya. Bentuk lama `n- teks`/`n+ teks`
+31+     memakai satu spasi pemisah. Untuk payload yang dimulai TAB, gunakan
+31+     `n-<TAB>teks` atau `n+<TAB>teks`; TAB tersebut menjadi bagian payload,
+31+     bukan pemisah dan tidak dibuang. Untuk payload yang dimulai spasi atau
+31+     backslash, gunakan escape eksplisit `n-\\e...`/`n+\\e...`; di dalamnya
+31+     `\\s` berarti satu spasi, `\\t` TAB, dan `\\\\` backslash.
+32-   - Teks operasi dipertahankan apa adanya setelah satu spasi pemisah:
+33-     spasi/tab di akhir baris TIDAK dibuang.
+296+ RE_DEL = re.compile(r"^[ \t]*(\d+)-(?: (.*)|(\t.*)|(\\e.*))$")
+296+ RE_ADD = re.compile(r"^[ \t]*(\d+)\+(?: (.*)|(\t.*)|(\\e.*))$")
+297- RE_DEL = re.compile(r"^[ \t]*(\d+)- (.*)$")
+298- RE_ADD = re.compile(r"^[ \t]*(\d+)\+ (.*)$")
+306+
+306+
+306+ def _decode_operation_payload(payload: str, idx: int, line: str) -> str:
+306+     if not payload.startswith("\\e"):
+306+         return payload
+306+     escaped = payload[2:]
+306+     out: list[str] = []
+306+     pos = 0
+306+     while pos < len(escaped):
+306+         char = escaped[pos]
+306+         if char != "\\":
+306+             out.append(char)
+306+             pos += 1
+306+             continue
+306+         pos += 1
+306+         if pos >= len(escaped) or escaped[pos] not in "st\\":
+306+             raise PatchSyntaxError(
+306+                 f"Baris {idx}: escape payload tidak valid: {line!r}"
+306+             )
+306+         out.append({"s": " ", "t": "\t", "\\": "\\"}[escaped[pos]])
+306+         pos += 1
+306+     return "".join(out)
+306+
+306+
+306+ def _encode_operation_payload(text: str) -> str:
+306+     """Encode only ambiguous leading whitespace/backslashes for v1 syntax."""
+306+     if text.startswith("\t"):
+306+         return text
+306+     if text.startswith(" ") or text.startswith("\\"):
+306+         return "\\e" + text.replace("\\", "\\\\").replace(" ", "\\s")
+306+     return " " + text
+375+             payload = next(group for group in m.groups()[1:] if group is not None)
+375+             payload = _decode_operation_payload(payload, idx, line)
+375+             current.ops.append(Op(_line_no(m.group(1), idx, line), "del", payload))
+376-             current.ops.append(Op(_line_no(m.group(1), idx, line), "del", m.group(2)))
+380+             payload = next(group for group in m.groups()[1:] if group is not None)
+380+             payload = _decode_operation_payload(payload, idx, line)
+380+             current.ops.append(Op(_line_no(m.group(1), idx, line), "add", payload))
+381-             current.ops.append(Op(_line_no(m.group(1), idx, line), "add", m.group(2)))
+2398+ def _generator_path(path: Path, base: Path) -> str:
+2398+     """Return a safe v1 path relative to the generated patch's target root."""
+2398+     absolute = path.resolve()
+2398+     try:
+2398+         relative = absolute.relative_to(base.resolve())
+2398+     except ValueError:
+2398+         raise PatchSyntaxError(
+2398+             "Target generator harus berada di dalam direktori kerja "
+2398+             "agar path .pypatch tetap relatif dan aman"
+2398+         )
+2398+     return relative.as_posix()
+2398+
+2398+
+2398+ def _write_generated_patch(path: Path, data: bytes, *, force: bool) -> None:
+2398+     if path.exists() and not force:
+2398+         raise PatchFileError(
+2398+             f"Output sudah ada: {path}; gunakan --force untuk menimpanya"
+2398+         )
+2398+     parent = path.parent
+2398+     try:
+2398+         parent.mkdir(parents=True, exist_ok=True)
+2398+         fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=parent)
+2398+         try:
+2398+             with os.fdopen(fd, "wb") as stream:
+2398+                 stream.write(data)
+2398+                 stream.flush()
+2398+                 os.fsync(stream.fileno())
+2398+             os.replace(temporary, path)
+2398+         except BaseException:
+2398+             try:
+2398+                 os.unlink(temporary)
+2398+             except OSError:
+2398+                 pass
+2398+             raise
+2398+     except OSError as exc:
+2398+         raise PatchFileError(f"Tidak bisa menulis output {path}: {exc}") from exc
+2398+
+2398+
+2398+ def generate_custom_patch(
+2398+     target_file: Path | str,
+2398+     start_line: int,
+2398+     end_line: int,
+2398+     output: Path | str,
+2398+     *,
+2398+     context: int = 0,
+2398+     force: bool = False,
+2398+     stdout: bool = False,
+2398+ ) -> str:
+2398+     """Generate template v1 tanpa mengubah target.
+2398+
+2398+     Baris target dibuat sebagai pasangan delete/add identik sehingga template
+2398+     langsung lolos ``check`` dan dapat diedit menjadi replacement. Komentar
+2398+     ``KEEP CONTEXT``/``REPLACE`` menjelaskan maksud setiap bagian; komentar
+2398+     tidak menjadi operasi patch.
+2398+     """
+2398+     if start_line < 1 or end_line < start_line:
+2398+         raise PatchSyntaxError("Rentang baris harus 1 <= start <= end")
+2398+     if context < 0:
+2398+         raise PatchSyntaxError("--context tidak boleh negatif")
+2398+
+2398+     source = Path(target_file)
+2398+     try:
+2398+         data = source.read_bytes()
+2398+     except OSError as exc:
+2398+         raise PatchFileError(f"Tidak bisa membaca target {source}: {exc}") from exc
+2398+     doc = decode_text_document(data, str(source))
+2398+     total = len(doc.lines)
+2398+     if end_line > total:
+2398+         raise PatchSyntaxError(
+2398+             f"Rentang baris {start_line}-{end_line} di luar file "
+2398+             f"({total} baris)"
+2398+         )
+2398+
+2398+     first = max(1, start_line - context)
+2398+     last = min(total, end_line + context)
+2398+     rel = _generator_path(source, Path(output).parent)
+2398+     lines = [VERSION_HEADER, f"--- {rel}", f"+++ {rel}"]
+2398+     if context:
+2398+         lines.append(f"# Context: lines {first}-{last}; target remains {start_line}-{end_line}")
+2398+     for number in range(first, last + 1):
+2398+         content = doc.lines[number - 1]
+2398+         if number < start_line or number > end_line:
+2398+             lines.append(f"# KEEP CONTEXT {number}: {content}")
+2398+             continue
+2398+         lines.append(f"# REPLACE {number}: edit the + line; - preserves exact source")
+2398+         if content == "":
+2398+             lines.append(f"{number}--")
+2398+             lines.append(f"{number}+")
+2398+         else:
+2398+             encoded = _encode_operation_payload(content)
+2398+             lines.append(f"{number}-{encoded}")
+2398+             lines.append(f"{number}+{encoded}")
+2398+
+2398+     generated = "\n".join(lines) + "\n"
+2398+     if stdout:
+2398+         _emit_text(generated)
+2398+     else:
+2398+         output_path = Path(output)
+2398+         _write_generated_patch(output_path, generated.encode("utf-8"), force=force)
+2398+         print(
+2398+             f"Generated {output_path}: {source} lines {start_line}-{end_line} "
+2398+             f"({end_line - start_line + 1} target lines)"
+2398+         )
+2398+     return generated
+2398+
+2398+
+2398+ def cmd_custom_patch(args: argparse.Namespace) -> int:
+2398+     target, start, end, output = args.custpatch
+2398+     try:
+2398+         start_line = int(start)
+2398+         end_line = int(end)
+2398+     except ValueError as exc:
+2398+         raise PatchSyntaxError("start_line dan end_line harus berupa angka") from exc
+2398+     generate_custom_patch(
+2398+         target,
+2398+         start_line,
+2398+         end_line,
+2398+         output,
+2398+         context=args.context,
+2398+         force=args.force,
+2398+         stdout=args.stdout,
+2398+     )
+2398+     return 0
+2398+
+2398+
+2535+   pypatch --custpatch drivers/example.c 100 120 example.pypatch
+2535+   pypatch -cp drivers/example.c 100 120 example.pypatch --context 3
+2554+     ap.add_argument(
+2554+         "--custpatch", "-cp", nargs=4, metavar=("TARGET", "START", "END", "OUTPUT"),
+2554+         help="Generate template .pypatch untuk rentang baris target",
+2554+     )
+2554+     ap.add_argument(
+2554+         "--context", type=int, default=0,
+2554+         help="Konteks tambahan untuk --custpatch (default: 0)",
+2554+     )
+2554+     ap.add_argument(
+2554+         "--force", action="store_true",
+2554+         help="Timpa output generator yang sudah ada",
+2554+     )
+2554+     ap.add_argument(
+2554+         "--stdout", action="store_true",
+2554+         help="Kirim hasil --custpatch ke stdout, bukan file output",
+2554+     )
+2639+     if args.custpatch is not None:
+2639+         return cmd_custom_patch(args)
+
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+new file
+1+ from __future__ import annotations
+2+
+3+ import subprocess
+4+ import sys
+5+ from pathlib import Path
+6+
+7+ import pytest
+8+
+9+ import pypatch as pp
+10+ from conftest import patch_text, run_cli
+11+
+12+
+13+ def test_tab_payload_is_parsed_and_matches_exactly(tmp_path: Path) -> None:
+14+     target = tmp_path / "source.c"
+15+     target.write_bytes(b"\tIMG_BOOL x = IMG_FALSE;\n")
+16+     patch = pp.parse(
+17+         patch_text(
+18+             "--- source.c\n+++ source.c\n"
+19+             "1-\tIMG_BOOL x = IMG_FALSE;\n"
+20+             "1+\tIMG_BOOL x __maybe_unused = IMG_FALSE;\n"
+21+         )
+22+     )
+23+     plan = pp.build_plan(patch, tmp_path)
+24+     assert not plan.errors
+25+     pp.commit_plan(plan)
+26+     assert target.read_bytes() == b"\tIMG_BOOL x __maybe_unused = IMG_FALSE;\n"
+27+
+28+
+29+ @pytest.mark.parametrize("indent", ["  ", "\t", "\t  "])
+30+ def test_exact_whitespace_payloads(tmp_path: Path, indent: str) -> None:
+31+     target = tmp_path / "x.c"
+32+     target.write_bytes((indent + "value  \n").encode())
+33+     encoded_indent = "\\e" + indent.replace("\\", "\\\\").replace(" ", "\\s") if indent.startswith(" ") else indent
+34+     patch = pp.parse(
+35+         patch_text(
+36+             f"--- x.c\n+++ x.c\n1-{encoded_indent}value  \n"
+37+             f"1+{encoded_indent}changed  \n"
+38+         )
+39+     )
+40+     plan = pp.build_plan(patch, tmp_path)
+41+     assert not plan.errors
+42+     pp.commit_plan(plan)
+43+     assert target.read_bytes() == (indent + "changed  \n").encode()
+44+
+45+
+46+ def test_escaped_backslash_payload_is_exact(tmp_path: Path) -> None:
+47+     target = tmp_path / "x.txt"
+48+     target.write_bytes(b"\\path  \n")
+49+     patch = pp.parse(
+50+         patch_text("--- x.txt\n+++ x.txt\n1-\\e\\\\path  \n1+\\e\\\\new  \n")
+51+     )
+52+     plan = pp.build_plan(patch, tmp_path)
+53+     assert not plan.errors
+54+     pp.commit_plan(plan)
+55+     assert target.read_bytes() == b"\\new  \n"
+56+
+57+
+58+ def test_generator_preserves_template_and_check_apply_undo(tmp_path: Path) -> None:
+59+     target = tmp_path / "source.c"
+60+     target.write_bytes(b"\tfirst\r\n  second  \r\n\t  mixed\r\n\r\nlast")
+61+     output = tmp_path / "generated.pypatch"
+62+     pp.generate_custom_patch(target, 1, 4, output, context=1)
+63+     generated = output.read_bytes()
+64+     assert b"1-\tfirst" in generated
+65+     assert b"2-\\e\\s\\ssecond\\s\\s" in generated
+66+     assert b"3-\t  mixed" in generated
+67+     assert b"4--" in generated
+68+     assert target.read_bytes() == b"\tfirst\r\n  second  \r\n\t  mixed\r\n\r\nlast"
+69+     checked = run_cli("check", str(output), "-d", str(tmp_path), cwd=tmp_path)
+70+     assert checked.returncode == 0, checked.stderr
+71+     applied = run_cli("apply", str(output), "-d", str(tmp_path), cwd=tmp_path)
+72+     assert applied.returncode == 0, applied.stderr
+73+     assert "Backup:" in applied.stdout
+74+     backup = next(
+75+         Path(line.split("Backup:", 1)[1].strip())
+76+         for line in applied.stdout.splitlines()
+77+         if "Backup:" in line
+78+     )
+79+     undone = run_cli("undo", str(backup), cwd=tmp_path)
+80+     assert undone.returncode == 0, undone.stderr
+81+     assert target.read_bytes() == b"\tfirst\r\n  second  \r\n\t  mixed\r\n\r\nlast"
+82+
+83+
+84+ def test_generator_rejects_existing_output_without_force(tmp_path: Path) -> None:
+85+     target = tmp_path / "x.txt"
+86+     target.write_bytes(b"one\n")
+87+     output = tmp_path / "out.pypatch"
+88+     output.write_bytes(b"keep")
+89+     with pytest.raises(pp.PatchFileError, match="--force"):
+90+         pp.generate_custom_patch(target, 1, 1, output)
+91+     assert output.read_bytes() == b"keep"
+92+     pp.generate_custom_patch(target, 1, 1, output, force=True)
+93+
+94+
+95+ def test_generator_validates_range_and_stdout(tmp_path: Path, capsys) -> None:
+96+     target = tmp_path / "x.txt"
+97+     target.write_bytes(b"one\n")
+98+     with pytest.raises(pp.PatchSyntaxError):
+99+         pp.generate_custom_patch(target, 0, 1, tmp_path / "out.pypatch")
+100+     with pytest.raises(pp.PatchSyntaxError):
+101+         pp.generate_custom_patch(target, 1, 2, tmp_path / "out.pypatch")
+102+     pp.generate_custom_patch(target, 1, 1, tmp_path / "unused.pypatch", stdout=True)
+103+     assert "# pypatch v1" in capsys.readouterr().out
+104+     assert not (tmp_path / "unused.pypatch").exists()
+105+
+106+
+107+ def test_generator_cli_alias_and_path_with_spaces(tmp_path: Path) -> None:
+108+     target = tmp_path / "dir with spaces" / "source.c"
+109+     target.parent.mkdir()
+110+     target.write_bytes(b"\tline\n")
+111+     output = tmp_path / "out.pypatch"
+112+     result = run_cli(
+113+         "-cp", str(target), "1", "1", str(output), cwd=tmp_path
+114+     )
+115+     assert result.returncode == 0, result.stderr
+116+     assert output.exists()
+117+     assert run_cli("preview", str(output), cwd=tmp_path).returncode == 0
+

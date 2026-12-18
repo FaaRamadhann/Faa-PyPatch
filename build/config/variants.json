@@ -1,0 +1,21 @@
+{
+  "built-in": {
+    "label": "Built-in",
+    "artifact": "faa-pypatch_{version}_built-in.zip",
+    "description": "PyPatch {cli_version} ({version} modul): alat patch teks baris-perintah dengan parsing ketat, penulisan atomik, backup portabel, undo, reverse, dan generator. Python 3.14.7 arm64 + standard library dibundel; tidak butuh modul Python luar. Jalankan manual: pypatch --help.",
+    "runtime": {
+      "version": "3.14.7",
+      "abi": "arm64-v8a",
+      "elfMachine": 183,
+      "python": "system/bin/faapypatch-python3.14",
+      "home": "system/lib64/faapypatch",
+      "stdlib": "lib/python3.14",
+      "cacheTag": "cpython-314"
+    }
+  },
+  "single": {
+    "label": "Single",
+    "artifact": "faa-pypatch_{version}_single.zip",
+    "description": "PyPatch {cli_version} ({version} modul): alat patch teks baris-perintah dengan parsing ketat, penulisan atomik, backup portabel, undo, reverse, dan generator. Tanpa Python bundled; butuh Python 3.10+ dari Faa Magisk Python (faapython) atau Faa Python3 (faapythn), pasang salah satu. Jalankan manual: pypatch --help."
+  }
+}

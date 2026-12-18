@@ -1,0 +1,9 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+1094+                             (
+1094+                                 f"path konflik: {outer.rel_path} adalah file induk "
+1094+                                 f"dari {change.rel_path}"
+1094+                             ),
+1095-                             f"path konflik: {outer.rel_path} adalah file induk "
+1096-                             f"dari {change.rel_path}",

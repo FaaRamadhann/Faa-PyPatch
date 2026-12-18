@@ -1,0 +1,17 @@
+# pypatch v1
+--- tests/test_hardening.py
++++ tests/test_hardening.py
+332+
+332+
+332+ def test_parent_child_conflict_detected_across_levels(tmp_path) -> None:
+332+     patch = pp.parse(
+332+         patch_text(
+332+             "--- a\n+++ a\nnew file\n1+ x\n"
+332+             "--- a/b\n+++ a/b\nnew file\n1+ y\n"
+332+             "--- a/b/c\n+++ a/b/c\nnew file\n1+ z\n"
+332+         )
+332+     )
+332+     plan = pp.build_plan(patch, tmp_path)
+332+     assert plan.errors
+332+     messages = [message for _rel, message in plan.errors]
+332+     assert any("a/b" in message and "a/b/c" in message for message in messages)

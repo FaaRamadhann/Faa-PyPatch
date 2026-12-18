@@ -1,0 +1,337 @@
+# pypatch v1
+--- tests/test_hardening.py
++++ tests/test_hardening.py
+new file
+1+ from __future__ import annotations
+2+
+3+ import json
+4+ import os
+5+ import shutil
+6+ import subprocess
+7+ from pathlib import Path
+8+
+9+ import pytest
+10+
+11+ from conftest import patch_text, run_cli, write_patch
+12+
+13+ import pypatch as pp
+14+
+15+ GIT = shutil.which("git")
+16+
+17+
+18+ def make_plan(root: Path, body: str) -> pp.Plan:
+19+     plan = pp.build_plan(pp.parse(patch_text(body)), root)
+20+     if plan.errors:
+21+         raise pp.PlanError(plan.errors)
+22+     return plan
+23+
+24+
+25+ def read_manifest(backup_dir: Path) -> dict:
+26+     return json.loads((backup_dir / pp.BACKUP_MARKER).read_text(encoding="utf-8"))
+27+
+28+
+29+ def write_manifest(backup_dir: Path, payload: dict) -> None:
+30+     (backup_dir / pp.BACKUP_MARKER).write_text(
+31+         json.dumps(payload, indent=2), encoding="utf-8"
+32+     )
+33+
+34+
+35+ def make_symlink(src: Path, dst: Path, *, directory: bool = False) -> None:
+36+     try:
+37+         os.symlink(src, dst, target_is_directory=directory)
+38+     except (OSError, NotImplementedError):
+39+         pytest.skip("OS tidak mengizinkan pembuatan symlink")
+40+
+41+
+42+ def make_backup(root: Path, body: str) -> tuple[Path, pp.Plan]:
+43+     plan = make_plan(root, body)
+44+     return pp.create_backup(plan), plan
+45+
+46+
+47+ def test_utf16_nul_character_rejected() -> None:
+48+     data = b"\xff\xfe" + "a\x00\n".encode("utf-16-le")
+49+     with pytest.raises(pp.PatchFileError, match="NUL"):
+50+         pp.decode_text_document(data, "u16.txt")
+51+
+52+
+53+ def test_encode_document_length_mismatch_rejected() -> None:
+54+     doc = pp.decode_text_document(b"a\n", "f.txt")
+55+     with pytest.raises(pp.PatchApplyError):
+56+         pp._encode_document(doc, ["a"], [])
+57+
+58+
+59+ def test_converter_rejects_new_file_collision_with_dir(tmp_path) -> None:
+60+     (tmp_path / "exists.txt").write_bytes(b"KEEP\n")
+61+     patch = pp.parse(
+62+         patch_text("--- exists.txt\n+++ exists.txt\nnew file\n1+ NEW\n")
+63+     )
+64+     with pytest.raises(pp.ConversionError, match="sudah ada"):
+65+         pp.to_unified_diff(patch, tmp_path)
+66+     assert (tmp_path / "exists.txt").read_bytes() == b"KEEP\n"
+67+
+68+
+69+ def test_quote_diff_path_uses_git_c_escaping() -> None:
+70+     assert pp._quote_diff_path("plain.txt") == "plain.txt"
+71+     assert pp._quote_diff_path('a"b c.txt') == '"a\\"b c.txt"'
+72+     assert pp._quote_diff_path("a\\b.txt") == '"a\\\\b.txt"'
+73+     assert pp._quote_diff_path("a\x7fb") == '"a\\177b"'
+74+
+75+
+76+ def test_parser_rejects_duplicate_normalized_paths() -> None:
+77+     with pytest.raises(pp.PatchSyntaxError, match="ganda"):
+78+         pp.parse(
+79+             patch_text(
+80+                 "--- a/b\n+++ a/b\n1+ x\n"
+81+                 "--- ./a//b\n+++ ./a//b\n1+ y\n"
+82+             )
+83+         )
+84+
+85+
+86+ @pytest.mark.skipif(os.name == "nt", reason="nama file dengan kutip tidak valid di Windows")
+87+ def test_context_diff_with_quoted_filename_applies_with_git(tmp_path) -> None:
+88+     if GIT is None:
+89+         pytest.skip("git tidak tersedia")
+90+     repo = tmp_path / "repo"
+91+     repo.mkdir()
+92+     name = 'a"b c.txt'
+93+     (repo / name).write_bytes(b"a\nb\nc\n")
+94+     patch = pp.parse(patch_text(f"--- {name}\n+++ {name}\n2- b\n2+ B\n"))
+95+     diff = pp.to_unified_diff(patch, repo)
+96+     (repo / "p.patch").write_bytes(diff.encode("utf-8"))
+97+     result = subprocess.run(
+98+         [GIT, "-C", str(repo), "apply", "p.patch"],
+99+         capture_output=True,
+100+         text=True,
+101+         encoding="utf-8",
+102+         errors="replace",
+103+         timeout=120,
+104+         check=False,
+105+     )
+106+     assert result.returncode == 0, result.stderr + "\n" + diff
+107+     assert (repo / name).read_bytes() == b"a\nB\nc\n"
+108+
+109+
+110+ def test_zero_context_delete_then_later_add_applies_with_git(tmp_path) -> None:
+111+     if GIT is None:
+112+         pytest.skip("git tidak tersedia")
+113+     repo = tmp_path / "repo"
+114+     repo.mkdir()
+115+     (repo / "f.txt").write_bytes(b"a\nb\nc\nd\n")
+116+     patch = pp.parse(patch_text("--- f.txt\n+++ f.txt\n1- a\n3+ x\n"))
+117+     diff = pp.to_unified_diff(patch)
+118+     (repo / "p.patch").write_bytes(diff.encode("utf-8"))
+119+     result = subprocess.run(
+120+         [GIT, "-C", str(repo), "apply", "--unidiff-zero", "p.patch"],
+121+         capture_output=True,
+122+         text=True,
+123+         encoding="utf-8",
+124+         errors="replace",
+125+         timeout=120,
+126+         check=False,
+127+     )
+128+     assert result.returncode == 0, result.stderr + "\n" + diff
+129+     assert (repo / "f.txt").read_bytes() == b"b\nc\nx\nd\n"
+130+
+131+
+132+ def test_commit_aborts_when_parent_becomes_symlink(tmp_path) -> None:
+133+     root = tmp_path / "root"
+134+     sub = root / "sub"
+135+     sub.mkdir(parents=True)
+136+     (sub / "f.txt").write_bytes(b"data\n")
+137+     outside = tmp_path / "outside"
+138+     outside.mkdir()
+139+     (outside / "f.txt").write_bytes(b"data\n")
+140+     plan = make_plan(root, "--- sub/f.txt\n+++ sub/f.txt\n1- data\n1+ PWNED\n")
+141+     (sub / "f.txt").unlink()
+142+     sub.rmdir()
+143+     make_symlink(outside, sub, directory=True)
+144+     with pytest.raises(pp.PatchApplyError):
+145+         pp.commit_plan(plan)
+146+     assert (outside / "f.txt").read_bytes() == b"data\n"
+147+
+148+
+149+ def test_create_aborts_when_parent_becomes_symlink(tmp_path) -> None:
+150+     root = tmp_path / "root"
+151+     sub = root / "sub"
+152+     sub.mkdir(parents=True)
+153+     plan = make_plan(
+154+         root, "--- sub/new.txt\n+++ sub/new.txt\nnew file\n1+ PWNED\n"
+155+     )
+156+     outside = tmp_path / "outside"
+157+     outside.mkdir()
+158+     sub.rmdir()
+159+     make_symlink(outside, sub, directory=True)
+160+     with pytest.raises(pp.PatchApplyError):
+161+         pp.commit_plan(plan)
+162+     assert not (outside / "new.txt").exists()
+163+
+164+
+165+ def test_undo_rejects_symlink_parent_after_patch(tmp_path) -> None:
+166+     root = tmp_path / "root"
+167+     sub = root / "sub"
+168+     sub.mkdir(parents=True)
+169+     (sub / "f.txt").write_bytes(b"before\n")
+170+     backup, plan = make_backup(root, "--- sub/f.txt\n+++ sub/f.txt\n1- before\n1+ after\n")
+171+     pp.commit_plan(plan)
+172+     outside = tmp_path / "outside"
+173+     outside.mkdir()
+174+     (outside / "f.txt").write_bytes(b"keep\n")
+175+     (sub / "f.txt").unlink()
+176+     sub.rmdir()
+177+     make_symlink(outside, sub, directory=True)
+178+     with pytest.raises(pp.BackupError):
+179+         pp.undo_backup(backup)
+180+     assert (outside / "f.txt").read_bytes() == b"keep\n"
+181+     shutil.rmtree(backup, ignore_errors=True)
+182+
+183+
+184+ def test_undo_rejects_symlink_target_in_manifest(tmp_path) -> None:
+185+     root = tmp_path / "root"
+186+     root.mkdir()
+187+     (root / "a.txt").write_bytes(b"before\n")
+188+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+189+     pp.commit_plan(plan)
+190+     link = tmp_path / "link"
+191+     make_symlink(root, link, directory=True)
+192+     manifest = read_manifest(backup)
+193+     manifest["target"] = str(link)
+194+     write_manifest(backup, manifest)
+195+     with pytest.raises(pp.BackupError, match="symlink"):
+196+         pp.undo_backup(backup)
+197+     shutil.rmtree(backup, ignore_errors=True)
+198+
+199+
+200+ def test_manifest_rejects_format_without_version(tmp_path) -> None:
+201+     root = tmp_path / "root"
+202+     root.mkdir()
+203+     (root / "a.txt").write_bytes(b"before\n")
+204+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+205+     manifest = read_manifest(backup)
+206+     manifest.pop("version")
+207+     write_manifest(backup, manifest)
+208+     with pytest.raises(pp.BackupError, match="bersama"):
+209+         pp.undo_backup(backup)
+210+     shutil.rmtree(backup, ignore_errors=True)
+211+
+212+
+213+ def test_manifest_rejects_version_without_format(tmp_path) -> None:
+214+     root = tmp_path / "root"
+215+     root.mkdir()
+216+     (root / "a.txt").write_bytes(b"before\n")
+217+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+218+     manifest = read_manifest(backup)
+219+     manifest.pop("format")
+220+     write_manifest(backup, manifest)
+221+     with pytest.raises(pp.BackupError, match="bersama"):
+222+         pp.undo_backup(backup)
+223+     shutil.rmtree(backup, ignore_errors=True)
+224+
+225+
+226+ def test_manifest_size_limit_rejected(tmp_path, monkeypatch) -> None:
+227+     root = tmp_path / "root"
+228+     root.mkdir()
+229+     (root / "a.txt").write_bytes(b"before\n")
+230+     backup, _plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+231+     monkeypatch.setattr(pp, "MAX_BACKUP_MANIFEST_BYTES", 64)
+232+     with pytest.raises(pp.BackupError, match="terlalu besar"):
+233+         pp.undo_backup(backup)
+234+     shutil.rmtree(backup, ignore_errors=True)
+235+
+236+
+237+ def test_manifest_invalid_mode_rejected(tmp_path) -> None:
+238+     root = tmp_path / "root"
+239+     root.mkdir()
+240+     (root / "a.txt").write_bytes(b"before\n")
+241+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+242+     pp.commit_plan(plan)
+243+     manifest = read_manifest(backup)
+244+     manifest["files"][0]["mode"] = 0o10000
+245+     write_manifest(backup, manifest)
+246+     with pytest.raises(pp.BackupError, match="mode"):
+247+         pp.undo_backup(backup)
+248+     shutil.rmtree(backup, ignore_errors=True)
+249+
+250+
+251+ def test_manifest_duplicate_normalized_paths_rejected(tmp_path) -> None:
+252+     root = tmp_path / "root"
+253+     root.mkdir()
+254+     (root / "a.txt").write_bytes(b"before\n")
+255+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+256+     pp.commit_plan(plan)
+257+     manifest = read_manifest(backup)
+258+     manifest["files"].append({"path": "./a.txt", "existed": False})
+259+     write_manifest(backup, manifest)
+260+     with pytest.raises(pp.BackupError, match="ganda"):
+261+         pp.undo_backup(backup)
+262+     shutil.rmtree(backup, ignore_errors=True)
+263+
+264+
+265+ def test_manifest_symlink_backup_file_rejected(tmp_path) -> None:
+266+     root = tmp_path / "root"
+267+     root.mkdir()
+268+     (root / "a.txt").write_bytes(b"before\n")
+269+     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+270+     pp.commit_plan(plan)
+271+     outside = tmp_path / "outside.txt"
+272+     outside.write_bytes(b"before\n")
+273+     stored = backup / "a.txt"
+274+     stored.unlink()
+275+     make_symlink(outside, stored)
+276+     with pytest.raises(pp.BackupError, match="symlink"):
+277+         pp.undo_backup(backup)
+278+     shutil.rmtree(backup, ignore_errors=True)
+279+
+280+
+281+ def test_hard_link_modify_does_not_change_other_link(tmp_path) -> None:
+282+     root = tmp_path / "root"
+283+     root.mkdir()
+284+     original = root / "a.txt"
+285+     original.write_bytes(b"before\n")
+286+     other = root / "alias.txt"
+287+     try:
+288+         os.link(original, other)
+289+     except (OSError, NotImplementedError):
+290+         pytest.skip("hard link tidak didukung")
+291+     plan = make_plan(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+292+     pp.commit_plan(plan)
+293+     assert original.read_bytes() == b"after\n"
+294+     assert other.read_bytes() == b"before\n"
+295+
+296+
+297+ @pytest.mark.parametrize(
+298+     "command", ["apply", "check", "convert", "json", "preview", "undo"]
+299+ )
+300+ def test_every_command_has_help(command: str) -> None:
+301+     result = run_cli(command, "-h")
+302+     assert result.returncode == 0
+303+     assert "usage" in result.stdout.lower()
+304+
+305+
+306+ def test_convert_to_unified_explicit(tmp_path) -> None:
+307+     patch_file = write_patch(tmp_path, "--- f.txt\n+++ f.txt\n2- b\n2+ B\n")
+308+     result = run_cli("convert", str(patch_file), "--to", "unified", cwd=tmp_path)
+309+     assert result.returncode == 0
+310+     assert "diff --git a/f.txt b/f.txt" in result.stdout
+311+
+312+
+313+ def test_interactive_cancel_applies_nothing(tmp_path) -> None:
+314+     target = tmp_path / "a.txt"
+315+     target.write_bytes(b"a\n")
+316+     patch_file = write_patch(tmp_path, "--- a.txt\n+++ a.txt\n1- a\n1+ A\n")
+317+     result = run_cli(
+318+         "apply", str(patch_file), "-d", str(tmp_path), "-i", cwd=tmp_path, input_text="q\n"
+319+     )
+320+     assert result.returncode == 0
+321+     assert target.read_bytes() == b"a\n"
+322+
+323+
+324+ def test_interactive_empty_selection_exits_zero(tmp_path) -> None:
+325+     target = tmp_path / "a.txt"
+326+     target.write_bytes(b"a\n")
+327+     patch_file = write_patch(tmp_path, "--- a.txt\n+++ a.txt\n1- a\n1+ A\n")
+328+     result = run_cli(
+329+         "apply", str(patch_file), "-d", str(tmp_path), "-i", cwd=tmp_path, input_text="n\n"
+330+     )
+331+     assert result.returncode == 0
+332+     assert "Tidak ada yang dipilih" in result.stdout
+333+     assert target.read_bytes() == b"a\n"

@@ -1,0 +1,1156 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+9+   n- teks                      <- hapus baris ke-n yang isinya persis "teks"
+9+   n--                          <- hapus baris ke-n yang kosong (0 karakter)
+9+   n+ teks                      <- sisip "teks" SETELAH baris ke-n
+9+   n+                           <- sisip baris kosong SETELAH baris ke-n
+10-   {n}- teks                     <- hapus baris ke-n yang isinya persis "teks"
+11-   {n}--                         <- hapus baris ke-n yang kosong (0 karakter)
+12-   {n}+ teks                     <- sisip "teks" SETELAH baris ke-n
+13-   {n}+                          <- sisip baris kosong SETELAH baris ke-n
+24+   - Untuk `new file`, operasi '+' harus memakai nomor urut 1,2,3,...;
+24+     `0+` diperbolehkan untuk baris pertama. Posisi sembarang (mis. `999+`)
+24+     ditolak.
+63+ BACKUP_VERSION = 3
+64- BACKUP_VERSION = 2
+262+
+262+
+262+ def _symlink_component(base: Path, rel: str) -> str | None:
+262+     """Kembalikan komponen symlink pertama pada base/rel, atau None.
+262+
+262+     Memeriksa setiap komponen dengan lstat sehingga symlink perantara tidak
+262+     lolos hanya karena resolve() kebetulan masih berada di dalam base.
+262+     Komponen yang belum ada dianggap aman (tidak ada symlink saat diperiksa).
+262+     """
+262+     current = base
+262+     for part in rel.split("/"):
+262+         current = current / part
+262+         try:
+262+             st = current.lstat()
+262+         except FileNotFoundError:
+262+             return None
+262+         if stat.S_ISLNK(st.st_mode):
+262+             try:
+262+                 return current.relative_to(base).as_posix()
+262+             except ValueError:
+262+                 return str(current)
+262+     return None
+655+             text = op.text
+656-             content.append(op.text)
+657+             text = ""
+658-             content.append("")
+660+
+660+         # Line number pada blok 'new file' adalah nomor urut baris hasil.
+660+         # Nomor 0 hanya alias untuk baris pertama (semantik file kosong).
+660+         expected = len(content) + 1
+660+         if not (op.line_no == expected or (expected == 1 and op.line_no == 0)):
+660+             raise PatchApplyError(
+660+                 f"{label}: posisi '+' {op.line_no} tidak valid untuk file baru; "
+660+                 f"gunakan nomor urut {expected}"
+660+             )
+660+         content.append(text)
+730+ _DIRFD_SUPPORTED = (
+730+     os.name != "nt"
+730+     and hasattr(os, "O_DIRECTORY")
+730+     and _O_NOFOLLOW != 0
+730+     and os.open in getattr(os, "supports_dir_fd", set())
+730+     and os.replace in getattr(os, "supports_dir_fd", set())
+730+ )
+730+
+730+
+730+ def _open_parent_dirfd(path: Path) -> int:
+730+     """Buka direktori parent sebagai descriptor (POSIX).
+730+
+730+     O_NOFOLLOW membuat symlink pada komponen terakhir parent ditolak. Operasi
+730+     berikutnya dilakukan relatif terhadap descriptor ini sehingga penukaran
+730+     path setelah validasi tidak mengalihkan operasi ke direktori lain.
+730+     """
+730+     flags = os.O_RDONLY | os.O_DIRECTORY | _O_NOFOLLOW
+730+     return os.open(str(path.parent), flags)
+735+     Di POSIX, file dibuka relatif terhadap descriptor direktori parent dengan
+735+     O_NOFOLLOW. Di Windows flag tersebut tidak tersedia; pemanggil tetap
+735+     melakukan pemeriksaan lstat dan validasi ulang path.
+736-     O_NOFOLLOW hanya tersedia di POSIX; di Windows flag bernilai 0 dan
+737-     pemanggil tetap melakukan pemeriksaan lstat. Tujuannya mempersempit celah
+738-     TOCTOU antara validasi dan pembacaan.
+739+     if _DIRFD_SUPPORTED:
+739+         parent_fd = _open_parent_dirfd(path)
+739+         try:
+739+             fd = os.open(
+739+                 path.name,
+739+                 os.O_RDONLY | getattr(os, "O_BINARY", 0) | _O_NOFOLLOW,
+739+                 dir_fd=parent_fd,
+739+             )
+739+             try:
+739+                 st = os.fstat(fd)
+739+                 if not stat.S_ISREG(st.st_mode):
+739+                     raise OSError(f"bukan file regular: {path}")
+739+                 with os.fdopen(fd, "rb") as handle:
+739+                     fd = -1
+739+                     return handle.read()
+739+             finally:
+739+                 if fd >= 0:
+739+                     try:
+739+                         os.close(fd)
+739+                     except OSError:
+739+                         pass
+739+         finally:
+739+             try:
+739+                 os.close(parent_fd)
+739+             except OSError:
+739+                 pass
+739+
+790+ def _create_temp_dirfd(parent_fd: int) -> tuple[int, str]:
+790+     for _ in range(64):
+790+         name = f".pypatch_tmp_{os.getpid()}_{os.urandom(8).hex()}"
+790+         try:
+790+             fd = os.open(
+790+                 name,
+790+                 os.O_WRONLY
+790+                 | os.O_CREAT
+790+                 | os.O_EXCL
+790+                 | getattr(os, "O_BINARY", 0),
+790+                 0o600,
+790+                 dir_fd=parent_fd,
+790+             )
+790+             return fd, name
+790+         except FileExistsError:
+790+             continue
+790+     raise PatchApplyError("gagal membuat nama file sementara yang unik")
+790+
+790+
+790+ def _atomic_write_dirfd(path: Path, data: bytes, mode: int | None) -> None:
+790+     parent_fd = -1
+790+     tmp_name = ""
+790+     fd = -1
+790+     try:
+790+         parent_fd = _open_parent_dirfd(path)
+790+         fd, tmp_name = _create_temp_dirfd(parent_fd)
+790+         with os.fdopen(fd, "wb") as handle:
+790+             fd = -1
+790+             handle.write(data)
+790+             handle.flush()
+790+             os.fsync(handle.fileno())
+790+         if mode is not None:
+790+             try:
+790+                 os.chmod(tmp_name, mode, dir_fd=parent_fd)
+790+             except (OSError, NotImplementedError, TypeError):
+790+                 pass
+790+         os.replace(
+790+             tmp_name, path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd
+790+         )
+790+         tmp_name = ""
+790+     except PatchApplyError:
+790+         raise
+790+     except OSError as exc:
+790+         raise PatchApplyError(f"gagal menulis {path}: {exc}") from exc
+790+     finally:
+790+         if fd >= 0:
+790+             try:
+790+                 os.close(fd)
+790+             except OSError:
+790+                 pass
+790+         if tmp_name:
+790+             try:
+790+                 os.unlink(tmp_name, dir_fd=parent_fd)
+790+             except OSError:
+790+                 pass
+790+         if parent_fd >= 0:
+790+             try:
+790+                 os.close(parent_fd)
+790+             except OSError:
+790+                 pass
+790+
+790+
+797+
+797+     if _DIRFD_SUPPORTED:
+797+         _atomic_write_dirfd(path, data, mode)
+797+         return
+829+ def _atomic_create_dirfd(path: Path, data: bytes, mode: int) -> None:
+829+     parent_fd = -1
+829+     tmp_name = ""
+829+     fd = -1
+829+     try:
+829+         parent_fd = _open_parent_dirfd(path)
+829+         fd, tmp_name = _create_temp_dirfd(parent_fd)
+829+         with os.fdopen(fd, "wb") as handle:
+829+             fd = -1
+829+             handle.write(data)
+829+             handle.flush()
+829+             os.fsync(handle.fileno())
+829+         try:
+829+             os.chmod(tmp_name, mode, dir_fd=parent_fd)
+829+         except (OSError, NotImplementedError, TypeError):
+829+             pass
+829+
+829+         try:
+829+             os.link(
+829+                 tmp_name,
+829+                 path.name,
+829+                 src_dir_fd=parent_fd,
+829+                 dst_dir_fd=parent_fd,
+829+             )
+829+             tmp_name = ""
+829+             return
+829+         except FileExistsError as exc:
+829+             raise PatchApplyError(f"file sudah ada: {path}") from exc
+829+         except (OSError, TypeError):
+829+             pass
+829+
+829+         # Fallback non-clobber jika hard-link relatif descriptor tidak tersedia.
+829+         try:
+829+             out_fd = os.open(
+829+                 path.name,
+829+                 os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
+829+                 mode,
+829+                 dir_fd=parent_fd,
+829+             )
+829+         except FileExistsError as exc:
+829+             raise PatchApplyError(f"file sudah ada: {path}") from exc
+829+         try:
+829+             with os.fdopen(out_fd, "wb") as handle:
+829+                 handle.write(data)
+829+                 handle.flush()
+829+                 os.fsync(handle.fileno())
+829+         except BaseException:
+829+             try:
+829+                 os.unlink(path.name, dir_fd=parent_fd)
+829+             except OSError:
+829+                 pass
+829+             raise
+829+     except PatchApplyError:
+829+         raise
+829+     except OSError as exc:
+829+         raise PatchApplyError(f"gagal membuat {path}: {exc}") from exc
+829+     finally:
+829+         if fd >= 0:
+829+             try:
+829+                 os.close(fd)
+829+             except OSError:
+829+                 pass
+829+         if tmp_name:
+829+             try:
+829+                 os.unlink(tmp_name, dir_fd=parent_fd)
+829+             except OSError:
+829+                 pass
+829+         if parent_fd >= 0:
+829+             try:
+829+                 os.close(parent_fd)
+829+             except OSError:
+829+                 pass
+829+
+829+
+840+
+840+     if _DIRFD_SUPPORTED:
+840+         _atomic_create_dirfd(path, data, mode)
+840+         return
+883+     except PatchApplyError:
+883+         raise
+898+ def _unlink_path(path: Path) -> None:
+898+     if _DIRFD_SUPPORTED:
+898+         parent_fd = _open_parent_dirfd(path)
+898+         try:
+898+             os.unlink(path.name, dir_fd=parent_fd)
+898+         finally:
+898+             try:
+898+                 os.close(parent_fd)
+898+             except OSError:
+898+                 pass
+898+         return
+898+     path.unlink()
+898+
+898+
+898+ def _rmdir_path(path: Path) -> None:
+898+     if _DIRFD_SUPPORTED:
+898+         parent_fd = _open_parent_dirfd(path)
+898+         try:
+898+             os.rmdir(path.name, dir_fd=parent_fd)
+898+         finally:
+898+             try:
+898+                 os.close(parent_fd)
+898+             except OSError:
+898+                 pass
+898+         return
+898+     path.rmdir()
+898+
+898+
+904+         try:
+904+             rel_norm = normalize_patch_path(rel)
+904+             symlink = _symlink_component(root, rel_norm)
+904+         except (PatchSyntaxError, OSError):
+905-         path = root.joinpath(*rel.split("/"))
+906-         if not _is_within(path, root):
+907+         if symlink is not None:
+907+             continue
+907+         path = root.joinpath(*rel_norm.split("/"))
+908+             if not _is_within(path.resolve(strict=False), root):
+908+                 continue
+908+             _rmdir_path(path)
+908+         except (OSError, PatchApplyError):
+909-             path.rmdir()
+910-         except OSError:
+1115+                 target = _resolve_target(plan.root, change.rel_path)
+1115+                 if os.path.lexists(str(target)):
+1115+                     _unlink_path(target)
+1116-                 if os.path.lexists(str(change.target)):
+1117-                     change.target.unlink()
+1118+                 target = _ensure_target_for_write(
+1118+                     plan.root, change.rel_path, must_exist=True
+1118+                 )
+1118+                 _atomic_write_bytes(target, change.before, change.before_mode)
+1119-                 _atomic_write_bytes(change.target, change.before, change.before_mode)
+1146+                 target = _ensure_target_for_write(
+1147-                 _ensure_target_for_write(
+1149+                 _atomic_create_bytes(target, after)
+1150-                 _atomic_create_bytes(change.target, after)
+1152+                 target = _ensure_target_for_write(
+1153-                 _ensure_target_for_write(
+1155+                 st = target.lstat()
+1156-                 st = change.target.lstat()
+1160+                 if _read_bytes_no_follow(target) != change.before:
+1161-                 if _read_bytes_no_follow(change.target) != change.before:
+1170+                     _unlink_path(target)
+1171-                     change.target.unlink()
+1177+                     _atomic_write_bytes(target, after, change.before_mode)
+1178-                     _atomic_write_bytes(change.target, after, change.before_mode)
+1212+     # State pasca-apply (manifest v3). None berarti manifest lama yang tidak
+1212+     # menyimpan metadata ini; deteksi konflik undo tidak dapat dilakukan.
+1212+     after_exists: bool | None = None
+1212+     after_sha256: str | None = None
+1212+     after_size: int | None = None
+1232+                 "after_exists": change.after is not None,
+1233+             if change.after is not None:
+1233+                 entry.update(
+1233+                     {
+1233+                         "after_sha256": hashlib.sha256(change.after).hexdigest(),
+1233+                         "after_size": len(change.after),
+1233+                     }
+1233+                 )
+1278+ def _is_sha256_hex(value: object) -> bool:
+1278+     return (
+1278+         isinstance(value, str)
+1278+         and len(value) == 64
+1278+         and all(ch in "0123456789abcdefABCDEF" for ch in value)
+1278+     )
+1278+
+1278+
+1278+ def load_backup(
+1278+     backup_dir: Path | str, *, trusted_target: Path | str | None = None
+1278+ ) -> BackupManifest:
+1278+     """Muat dan validasi manifest backup.
+1278+
+1278+     ``trusted_target`` adalah trust anchor opsional: jika diberikan, field
+1278+     ``target`` pada manifest harus menunjuk direktori yang sama. Backup yang
+1278+     tidak tepercaya tidak boleh menentukan lokasi tulis sendiri; pemanggil
+1278+     (CLI) mewajibkan konfirmasi target ketika target berbeda dari direktori
+1278+     kerja.
+1278+     """
+1279- def load_backup(backup_dir: Path | str) -> BackupManifest:
+1283+         directory_st = directory.lstat()
+1283+         if stat.S_ISLNK(directory_st.st_mode):
+1283+             raise _manifest_error("direktori backup adalah symlink")
+1283+         if not stat.S_ISDIR(directory_st.st_mode):
+1284-         if not directory.is_dir():
+1322+         raise _manifest_error("field 'format' dan 'version' harus ada bersama")
+1323-         raise _manifest_error(
+1324-             "field 'format' dan 'version' harus ada bersama"
+1325-         )
+1342+         target_st = target.lstat()
+1342+     except FileNotFoundError:
+1342+         target_st = None
+1342+     except OSError as exc:
+1342+         raise _manifest_error(f"tidak bisa memeriksa target: {exc}") from exc
+1342+     if target_st is not None:
+1342+         if stat.S_ISLNK(target_st.st_mode):
+1343-         if target.is_symlink():
+1344+         if not stat.S_ISDIR(target_st.st_mode):
+1344+             raise _manifest_error("field 'target' harus berupa direktori")
+1344+     try:
+1347+
+1347+     if trusted_target is not None:
+1347+         try:
+1347+             trusted = Path(trusted_target).resolve(strict=False)
+1347+         except OSError as exc:
+1347+             raise _manifest_error(
+1347+                 f"target tepercaya tidak bisa di-resolve: {exc}"
+1347+             ) from exc
+1347+         if not _same_path(target, trusted):
+1347+             raise _manifest_error(
+1347+                 f"target manifest ({target}) tidak cocok dengan target "
+1347+                 f"tepercaya ({trusted})"
+1347+             )
+1353+     try:
+1353+         backup_root = directory.resolve(strict=True)
+1353+     except OSError as exc:
+1353+         raise _manifest_error(f"direktori backup tidak bisa di-resolve: {exc}") from exc
+1354-     backup_root = directory.resolve(strict=True)
+1355+     requires_after_state = version is not None and version >= 3
+1375+         try:
+1375+             symlink = _symlink_component(target, rel)
+1375+         except OSError as exc:
+1375+             raise _manifest_error(f"tidak bisa memeriksa target {rel}: {exc}") from exc
+1375+         if symlink is not None:
+1375+             raise _manifest_error(
+1375+                 f"komponen target adalah symlink: {rel} ({symlink})"
+1375+             )
+1375+
+1376+         try:
+1376+             if not _is_within(destination.resolve(strict=False), target):
+1376+                 raise _manifest_error(f"path keluar dari target: {rel}")
+1376+         except OSError as exc:
+1376+             raise _manifest_error(f"tidak bisa memeriksa target {rel}: {exc}") from exc
+1377-         if not _is_within(destination.resolve(strict=False), target):
+1378-             raise _manifest_error(f"path keluar dari target: {rel}")
+1383+             try:
+1383+                 source_symlink = _symlink_component(backup_root, rel)
+1383+             except OSError as exc:
+1383+                 raise _manifest_error(
+1383+                     f"tidak bisa memeriksa berkas backup {rel}: {exc}"
+1383+                 ) from exc
+1383+             if source_symlink is not None:
+1383+                 raise _manifest_error(
+1383+                     f"berkas backup adalah symlink: {rel} ({source_symlink})"
+1383+                 )
+1383+             try:
+1383+                 if not _is_within(source.resolve(strict=False), backup_root):
+1383+                     raise _manifest_error(
+1383+                         f"berkas backup keluar dari direktori backup: {rel}"
+1383+                     )
+1383+                 source_st = source.lstat()
+1383+             except FileNotFoundError as exc:
+1383+                 raise _manifest_error(f"berkas backup hilang: {rel}") from exc
+1383+             except OSError as exc:
+1383+                 raise _manifest_error(
+1383+                     f"tidak bisa memeriksa berkas backup {rel}: {exc}"
+1383+                 ) from exc
+1383+             if not stat.S_ISREG(source_st.st_mode):
+1383+                 raise _manifest_error(
+1383+                     f"berkas backup bukan file regular: {rel}"
+1383+                 )
+1384-             if not _is_within(source.resolve(strict=False), backup_root):
+1385-                 raise _manifest_error(f"berkas backup keluar dari direktori backup: {rel}")
+1386-             if source.is_symlink():
+1387-                 raise _manifest_error(f"berkas backup adalah symlink: {rel}")
+1388-             if not source.is_file():
+1389-                 raise _manifest_error(f"berkas backup hilang: {rel}")
+1399+                 if not _is_sha256_hex(digest):
+1400-                 if not isinstance(digest, str) or len(digest) != 64:
+1415+         after_exists_raw = item.get("after_exists")
+1415+         after_exists: bool | None
+1415+         after_sha256: str | None = None
+1415+         after_size: int | None = None
+1415+         if after_exists_raw is None:
+1415+             if requires_after_state:
+1415+                 raise _manifest_error(
+1415+                     f"metadata state pasca-apply hilang untuk {rel}"
+1415+                 )
+1415+             after_exists = None
+1415+         else:
+1415+             if not isinstance(after_exists_raw, bool):
+1415+                 raise _manifest_error(
+1415+                     f"after_exists tidak valid untuk {rel}"
+1415+                 )
+1415+             after_exists = after_exists_raw
+1415+             if after_exists:
+1415+                 after_digest_raw = item.get("after_sha256")
+1415+                 after_size_raw = item.get("after_size")
+1415+                 if not _is_sha256_hex(after_digest_raw):
+1415+                     raise _manifest_error(
+1415+                         f"after_sha256 tidak valid untuk {rel}"
+1415+                     )
+1415+                 if (
+1415+                     isinstance(after_size_raw, bool)
+1415+                     or not isinstance(after_size_raw, int)
+1415+                     or after_size_raw < 0
+1415+                 ):
+1415+                     raise _manifest_error(
+1415+                         f"after_size tidak valid untuk {rel}"
+1415+                     )
+1415+                 after_sha256 = after_digest_raw.lower()
+1415+                 after_size = after_size_raw
+1415+             elif (
+1415+                 item.get("after_sha256") is not None
+1415+                 or item.get("after_size") is not None
+1415+             ):
+1415+                 raise _manifest_error(
+1415+                     f"metadata after tidak konsisten untuk {rel}"
+1415+                 )
+1415+
+1416+             BackupEntry(
+1416+                 rel_path=rel,
+1416+                 existed=existed,
+1416+                 data=data,
+1416+                 mode=mode,
+1416+                 after_exists=after_exists,
+1416+                 after_sha256=after_sha256,
+1416+                 after_size=after_size,
+1416+             )
+1417-             BackupEntry(rel_path=rel, existed=existed, data=data, mode=mode)
+1425+     seen_dirs: set[str] = set()
+1432+         key = os.path.normcase(rel_dir)
+1432+         if key in seen_dirs:
+1432+             continue
+1432+         seen_dirs.add(key)
+1432+         try:
+1432+             symlink = _symlink_component(target, rel_dir)
+1432+         except OSError as exc:
+1432+             raise _manifest_error(
+1432+                 f"tidak bisa memeriksa direktori {rel_dir}: {exc}"
+1432+             ) from exc
+1432+         if symlink is not None:
+1432+             raise _manifest_error(
+1432+                 f"direktori manifest adalah symlink: {rel_dir} ({symlink})"
+1432+             )
+1432+         candidate = target.joinpath(*rel_dir.split("/"))
+1432+         try:
+1432+             if not _is_within(candidate.resolve(strict=False), target):
+1432+                 raise _manifest_error(f"direktori keluar dari target: {rel_dir}")
+1432+             candidate_st = candidate.lstat()
+1432+         except FileNotFoundError:
+1432+             pass
+1432+         except OSError as exc:
+1432+             raise _manifest_error(
+1432+                 f"tidak bisa memeriksa direktori {rel_dir}: {exc}"
+1432+             ) from exc
+1432+         else:
+1432+             if not stat.S_ISDIR(candidate_st.st_mode):
+1432+                 raise _manifest_error(
+1432+                     f"direktori manifest bukan direktori: {rel_dir}"
+1432+                 )
+1432+         dirs.append(rel_dir)
+1433-         if rel_dir not in dirs:
+1434-             dirs.append(rel_dir)
+1452+ def undo_backup(
+1452+     backup_dir: Path | str,
+1452+     cleanup: bool = False,
+1452+     *,
+1452+     force: bool = False,
+1452+     trusted_target: Path | str | None = None,
+1452+ ) -> int:
+1452+     manifest = load_backup(backup_dir, trusted_target=trusted_target)
+1453- def undo_backup(backup_dir: Path | str, cleanup: bool = False) -> int:
+1454-     manifest = load_backup(backup_dir)
+1462+     try:
+1462+         target_exists = bool(
+1462+             os.path.lexists(str(target)) and target.is_dir()
+1462+         )
+1462+     except OSError as exc:
+1462+         raise BackupError(f"Tidak bisa memeriksa target {target}: {exc}") from exc
+1462+
+1465+     current_states: list[bytes | None] = []
+1482+             data = None
+1483+         current_states.append(data)
+1484+
+1484+     # Deteksi konflik terhadap state pasca-apply. Jika direktori target hilang
+1484+     # seluruhnya, tidak ada modifikasi pengguna yang bisa tertimpa; undo
+1484+     # dianggap pemulihan bencana dan konflik dilewati.
+1484+     conflicts: list[str] = []
+1484+     if target_exists:
+1484+         for entry, current in zip(manifest.entries, current_states):
+1484+             if entry.after_exists is None:
+1484+                 continue
+1484+             if entry.after_exists:
+1484+                 matches = (
+1484+                     current is not None
+1484+                     and entry.after_sha256 is not None
+1484+                     and entry.after_size is not None
+1484+                     and len(current) == entry.after_size
+1484+                     and hmac.compare_digest(
+1484+                         hashlib.sha256(current).hexdigest(),
+1484+                         entry.after_sha256,
+1484+                     )
+1484+                 )
+1484+             else:
+1484+                 matches = current is None
+1484+             if not matches:
+1484+                 conflicts.append(entry.rel_path)
+1484+
+1484+         if conflicts and not force:
+1484+             raise BackupError(
+1484+                 "Konflik undo: file berikut tidak sesuai state pasca-apply "
+1484+                 f"(mungkin diubah setelah patch): {', '.join(conflicts)}. "
+1484+                 "Gunakan --force untuk menimpanya."
+1484+             )
+1484+         if conflicts:
+1484+             print(
+1484+                 c(
+1484+                     "⚠️  --force: menimpa perubahan pada "
+1484+                     + ", ".join(conflicts),
+1484+                     C.YELLOW,
+1484+                     sys.stderr,
+1484+                 ),
+1484+                 file=sys.stderr,
+1484+             )
+1494+                 _unlink_path(destination)
+1495-                 destination.unlink()
+1516+                         _unlink_path(destination)
+1517-                         destination.unlink()
+1535+             file=sys.stderr,
+1535+         )
+1535+     elif any(entry.after_exists is None for entry in manifest.entries):
+1535+         print(
+1535+             c(
+1535+                 "⚠️  Manifest backup tanpa metadata state pasca-apply; "
+1535+                 "konflik undo tidak dapat diverifikasi.",
+1535+                 C.YELLOW,
+1535+                 sys.stderr,
+1535+             ),
+1963+     trusted = Path(args.target) if args.target else Path.cwd()
+1963+     return undo_backup(
+1963+         Path(args.backup_dir),
+1963+         cleanup=args.cleanup,
+1963+         force=args.force,
+1963+         trusted_target=trusted,
+1963+     )
+1964-     return undo_backup(Path(args.backup_dir), cleanup=args.cleanup)
+2009+   pypatch undo /tmp/pypatch_backup_xxxx --target /path/ke/repo
+2009+   pypatch undo /tmp/pypatch_backup_xxxx --force --cleanup
+2010-   pypatch undo /tmp/pypatch_backup_xxxx --cleanup
+2055+     p.add_argument(
+2055+         "--target",
+2055+         help="Target yang diwajibkan; harus sama dengan target pada manifest "
+2055+         "(default: direktori kerja). Gunakan ini bila undo dijalankan dari "
+2055+         "luar direktori target.",
+2055+     )
+2055+     p.add_argument(
+2055+         "--force",
+2055+         action="store_true",
+2055+         help="Timpa file yang isinya berubah setelah patch diterapkan",
+2055+     )
+
+--- README.md
++++ README.md
+20+ python pypatch.py undo     BACKUP_DIR [--target DIR] [--force] [--cleanup]
+21- python pypatch.py undo     BACKUP_DIR [--cleanup]
+49+ - Untuk blok `new file`, operasi `+` harus memakai nomor urut `1,2,3,...`
+49+   sesuai urutan baris hasil; `0+` hanya alias untuk baris pertama. Posisi
+49+   sembarang seperti `999+` ditolak.
+72+   Di POSIX, penulisan/pembacaan memakai descriptor direktori parent dengan
+72+   `O_NOFOLLOW` dan operasi relatif descriptor (`os.replace`, `os.link`,
+72+   `os.unlink`, `os.rmdir`), sehingga penukaran parent menjadi symlink setelah
+72+   validasi tidak mengalihkan operasi. Di Windows flag/descriptor tersebut tidak
+72+   tersedia; validasi ulang path tetap dilakukan tepat sebelum operasi, tetapi
+72+   celah TOCTOU tidak dapat ditutup sepenuhnya (batasan platform).
+73-   Pembacaan memakai `O_NOFOLLOW` bila tersedia (POSIX). Di Windows flag
+74-   tersebut tidak ada; validasi ulang path tetap dilakukan tepat sebelum
+75-   operasi, tetapi celah TOCTOU tidak dapat ditutup sepenuhnya tanpa API
+76-   descriptor-based (batasan platform yang didokumentasikan).
+77+   kondisi awal, termasuk file yang sudah terlanjur dibuat/dihapus. Rollback
+77+   juga memvalidasi ulang path sebelum menulis.
+77+ - **Backup**: direktori backup unik berisi manifest berversi (v3) dengan
+77+   SHA-256 state sebelum dan sesudah patch. Undo transaksional: kegagalan
+77+   memulihkan sebagian mengembalikan target ke kondisi pasca-patch.
+77+   Manifest dibatasi 16 MiB; `format`/`version` harus ada bersama; path ganda,
+77+   symlink (termasuk komponen perantara), target non-direktori, dan `dirs` di
+77+   luar target ditolak. Target manifest harus absolut dan tidak berupa symlink.
+77+ - **Batas kepercayaan backup**: direktori backup adalah input yang harus
+77+   tepercaya. CLI `undo` secara default mewajibkan target manifest sama dengan
+77+   direktori kerja; bila target berbeda, pengguna harus menyebutkannya eksplisit
+77+   dengan `--target DIR`. Dengan demikian manifest tak tepercaya tidak dapat
+77+   mengarahkan undo ke lokasi sembarang tanpa konfirmasi. API `undo_backup`
+77+   menerima `trusted_target` untuk tujuan yang sama.
+77+ - **Konflik undo**: manifest v3 menyimpan ukuran dan SHA-256 isi pasca-patch.
+77+   Sebelum memulihkan, undo membandingkan kondisi file saat ini dengan state
+77+   tersebut; jika berbeda (misalnya pengguna mengedit file setelah apply),
+77+   undo berhenti tanpa menulis apa pun. `--force` menimpa perubahan tersebut
+77+   secara eksplisit. Manifest lama tanpa metadata state tetap dapat di-undo
+77+   dengan peringatan bahwa konflik tidak dapat diverifikasi.
+78-   kondisi awal, termasuk file yang sudah terlanjur dibuat/dihapus.
+79- - **Backup**: direktori backup unik berisi manifest berversi dan SHA-256 setiap
+80-   file. Undo juga transaksional: kegagalan memulihkan sebagian akan
+81-   mengembalikan target ke kondisi pasca-patch. Manifest dibatasi 16 MiB,
+82-   `format`/`version` harus ada bersama, path ganda dan symlink ditolak, dan
+83-   target manifest tidak boleh berupa symlink.
+128+ (`Backup: ...`). Manifest v3 berisi `format`, `version`, `target`, daftar file
+128+ dengan `sha256`/`size` (state sebelum patch), serta
+128+ `after_exists`/`after_sha256`/`after_size` (state sesudah patch). Manifest lama
+128+ tanpa checksum atau tanpa metadata state masih dapat di-undo dengan peringatan;
+128+ konflik tidak dapat diverifikasi untuk manifest lama. `undo --cleanup`
+128+ menghapus direktori backup setelah restorasi berhasil; `--cleanup` menolak
+128+ dijalankan bila direktori backup sama dengan atau merupakan induk dari target.
+128+
+128+ Undo memverifikasi bahwa target manifest sama dengan direktori kerja (atau
+128+ `--target DIR` yang diberikan), lalu membandingkan isi file saat ini dengan
+128+ state pasca-patch. Jika file telah berubah, undo berhenti sebelum menulis.
+128+ Gunakan `--force` hanya setelah yakin perubahan tersebut boleh ditimpa.
+129- (`Backup: ...`). Manifest berisi `format`, `version`, `root`, `target`, dan
+130- daftar file dengan `sha256`. Manifest lama tanpa checksum masih dapat
+131- di-undo dengan peringatan. `undo --cleanup` menghapus direktori backup setelah
+132- restorasi berhasil; `--cleanup` menolak dijalankan bila direktori backup sama
+133- dengan atau merupakan induk dari target.
+141+ semantik insert/delete, validasi posisi file baru, file baru/terhapus,
+141+ keamanan path dan symlink, TOCTOU commit/undo, backup, undo, deteksi konflik
+141+ undo, rollback kegagalan, konversi unified diff (diuji dengan `git apply`
+141+ sungguhan bila Git tersedia), serta kode keluar dan output JSON CLI. Semua tes
+141+ memakai direktori sementara dan tidak menyentuh data pengguna.
+142- semantik insert/delete, file baru/terhapus, keamanan path dan symlink, TOCTOU
+143- commit/undo, backup, undo, rollback kegagalan, konversi unified diff (diuji
+144- dengan `git apply` sungguhan bila Git tersedia), serta kode keluar dan output
+145- JSON CLI. Semua tes memakai direktori sementara dan tidak menyentuh data
+146- pengguna.
+
+--- tests/test_second_pass.py
++++ tests/test_second_pass.py
+new file
+1+ from __future__ import annotations
+2+
+3+ import json
+4+ import os
+5+ import shutil
+6+ from pathlib import Path
+7+
+8+ import pytest
+9+ from conftest import patch_text, run_cli, write_patch
+10+
+11+ import pypatch as pp
+12+
+13+
+14+ def make_plan(root: Path, body: str) -> pp.Plan:
+15+     plan = pp.build_plan(pp.parse(patch_text(body)), root)
+16+     if plan.errors:
+17+         raise pp.PlanError(plan.errors)
+18+     return plan
+19+
+20+
+21+ def make_symlink(src: Path, dst: Path, *, directory: bool = False) -> None:
+22+     try:
+23+         os.symlink(src, dst, target_is_directory=directory)
+24+     except (OSError, NotImplementedError):
+25+         pytest.skip("OS tidak mengizinkan pembuatan symlink")
+26+
+27+
+28+ def read_manifest(backup_dir: Path) -> dict:
+29+     return json.loads((backup_dir / pp.BACKUP_MARKER).read_text(encoding="utf-8"))
+30+
+31+
+32+ def write_manifest(backup_dir: Path, payload: dict) -> None:
+33+     (backup_dir / pp.BACKUP_MARKER).write_text(
+34+         json.dumps(payload, indent=2), encoding="utf-8"
+35+     )
+36+
+37+
+38+ def backup_path(stdout: str) -> Path:
+39+     for line in stdout.splitlines():
+40+         marker = "Backup:"
+41+         if marker in line:
+42+             return Path(line.split(marker, 1)[1].strip())
+43+     raise AssertionError(f"path backup tidak ditemukan pada output: {stdout!r}")
+44+
+45+
+46+ def prepared_backup(
+47+     root: Path, body: str
+48+ ) -> tuple[Path, pp.Plan]:
+49+     plan = make_plan(root, body)
+50+     backup = pp.create_backup(plan)
+51+     pp.commit_plan(plan)
+52+     return backup, plan
+53+
+54+
+55+ # ---------------------------------------------------------------------------
+56+ # 1. Sintaks kanonik: angka tanpa kurung kurawal
+57+ # ---------------------------------------------------------------------------
+58+
+59+ def test_canonical_operation_syntax_has_no_braces() -> None:
+60+     patch = pp.parse(
+61+         patch_text(
+62+             "--- a.txt\n+++ a.txt\n"
+63+             "2- old\n2+ new\n"
+64+             "0+ top\n"
+65+             "3--\n3+\n"
+66+         )
+67+     )
+68+     ops = patch.blocks[0].ops
+69+     assert [(op.line_no, op.kind, op.text) for op in ops] == [
+70+         (2, "del", "old"),
+71+         (2, "add", "new"),
+72+         (0, "add", "top"),
+73+         (3, "del_blank", ""),
+74+         (3, "add_blank", ""),
+75+     ]
+76+
+77+
+78+ def test_brace_notation_is_rejected() -> None:
+79+     with pytest.raises(pp.PatchSyntaxError, match="tidak dikenali"):
+80+         pp.parse(patch_text("--- a.txt\n+++ a.txt\n{2}- old\n"))
+81+
+82+
+83+ def test_documentation_uses_canonical_syntax() -> None:
+84+     doc = pp.__doc__ or ""
+85+     assert "{n}-" not in doc
+86+     assert "{n}+" not in doc
+87+     assert "n- teks" in doc
+88+     assert "n+ teks" in doc
+89+
+90+
+91+ # ---------------------------------------------------------------------------
+92+ # 2. Validasi posisi blok new file
+93+ # ---------------------------------------------------------------------------
+94+
+95+ @pytest.mark.parametrize(
+96+     "body, expected",
+97+     [
+98+         ("1+ one\n2+ two\n", b"one\ntwo\n"),
+99+         ("0+ one\n2+ two\n", b"one\ntwo\n"),
+100+         ("0+ only\n", b"only\n"),
+101+         ("1+ one\n2+\n3+ three\n", b"one\n\nthree\n"),
+102+     ],
+103+ )
+104+ def test_new_file_accepts_sequential_positions(
+105+     tmp_path, body: str, expected: bytes
+106+ ) -> None:
+107+     plan = make_plan(tmp_path, f"--- n.txt\n+++ n.txt\nnew file\n{body}")
+108+     pp.commit_plan(plan)
+109+     assert (tmp_path / "n.txt").read_bytes() == expected
+110+
+111+
+112+ @pytest.mark.parametrize(
+113+     "body",
+114+     [
+115+         "999+ x\n",
+116+         "2+ first\n",
+117+         "1+ one\n3+ three\n",
+118+         "1+ one\n1+ two\n",
+119+         "10+\n",
+120+     ],
+121+ )
+122+ def test_new_file_rejects_arbitrary_positions(tmp_path, body: str) -> None:
+123+     plan = pp.build_plan(
+124+         pp.parse(patch_text(f"--- n.txt\n+++ n.txt\nnew file\n{body}")),
+125+         tmp_path,
+126+     )
+127+     assert plan.errors
+128+     assert not (tmp_path / "n.txt").exists()
+129+     assert any("file baru" in message for _rel, message in plan.errors)
+130+
+131+
+132+ def test_check_rejects_invalid_new_file_position_without_creating(tmp_path) -> None:
+133+     patch_file = write_patch(
+134+         tmp_path, "--- n.txt\n+++ n.txt\nnew file\n999+ x\n"
+135+     )
+136+     result = run_cli("check", str(patch_file), "-d", str(tmp_path), cwd=tmp_path)
+137+     assert result.returncode == 1
+138+     assert not (tmp_path / "n.txt").exists()
+139+
+140+
+141+ def test_convert_rejects_invalid_new_file_position(tmp_path) -> None:
+142+     patch_file = write_patch(
+143+         tmp_path, "--- n.txt\n+++ n.txt\nnew file\n999+ x\n"
+144+     )
+145+     result = run_cli(
+146+         "convert", str(patch_file), "-d", str(tmp_path), cwd=tmp_path
+147+     )
+148+     assert result.returncode == 1
+149+     assert "file baru" in result.stderr
+150+
+151+
+152+ # ---------------------------------------------------------------------------
+153+ # 3. Batas kepercayaan backup dan validasi path
+154+ # ---------------------------------------------------------------------------
+155+
+156+ def test_undo_requires_matching_trusted_target(tmp_path) -> None:
+157+     root = tmp_path / "root"
+158+     root.mkdir()
+159+     (root / "a.txt").write_bytes(b"before\n")
+160+     backup, _plan = prepared_backup(
+161+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+162+     )
+163+     try:
+164+         with pytest.raises(pp.BackupError, match="tidak cocok"):
+165+             pp.undo_backup(backup, trusted_target=tmp_path / "elsewhere")
+166+         assert (root / "a.txt").read_bytes() == b"after\n"
+167+         assert pp.undo_backup(backup, trusted_target=root) == 0
+168+         assert (root / "a.txt").read_bytes() == b"before\n"
+169+     finally:
+170+         shutil.rmtree(backup, ignore_errors=True)
+171+
+172+
+173+ def test_manifest_target_must_be_directory(tmp_path) -> None:
+174+     root = tmp_path / "root"
+175+     root.mkdir()
+176+     (root / "a.txt").write_bytes(b"before\n")
+177+     backup, _plan = prepared_backup(
+178+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+179+     )
+180+     try:
+181+         not_a_dir = tmp_path / "file.txt"
+182+         not_a_dir.write_bytes(b"x")
+183+         manifest = read_manifest(backup)
+184+         manifest["target"] = str(not_a_dir)
+185+         write_manifest(backup, manifest)
+186+         with pytest.raises(pp.BackupError, match="direktori"):
+187+             pp.undo_backup(backup)
+188+         assert (root / "a.txt").read_bytes() == b"after\n"
+189+     finally:
+190+         shutil.rmtree(backup, ignore_errors=True)
+191+
+192+
+193+ def test_manifest_dirs_symlink_escape_rejected(tmp_path) -> None:
+194+     root = tmp_path / "root"
+195+     root.mkdir()
+196+     (root / "a.txt").write_bytes(b"before\n")
+197+     outside = tmp_path / "outside"
+198+     (outside / "empty").mkdir(parents=True)
+199+     link = root / "link"
+200+     make_symlink(outside, link, directory=True)
+201+     backup, _plan = prepared_backup(
+202+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+203+     )
+204+     try:
+205+         manifest = read_manifest(backup)
+206+         manifest["dirs"] = ["link/empty"]
+207+         write_manifest(backup, manifest)
+208+         with pytest.raises(pp.BackupError, match="symlink"):
+209+             pp.undo_backup(backup)
+210+         assert outside.joinpath("empty").is_dir()
+211+     finally:
+212+         shutil.rmtree(backup, ignore_errors=True)
+213+
+214+
+215+ def test_backup_source_intermediate_symlink_rejected(tmp_path) -> None:
+216+     root = tmp_path / "root"
+217+     (root / "sub").mkdir(parents=True)
+218+     (root / "sub" / "f.txt").write_bytes(b"before\n")
+219+     backup, _plan = prepared_backup(
+220+         root, "--- sub/f.txt\n+++ sub/f.txt\n1- before\n1+ after\n"
+221+     )
+222+     try:
+223+         moved = tmp_path / "moved-sub"
+224+         shutil.move(str(backup / "sub"), str(moved))
+225+         make_symlink(moved, backup / "sub", directory=True)
+226+         with pytest.raises(pp.BackupError, match="symlink"):
+227+             pp.undo_backup(backup)
+228+         assert (root / "sub" / "f.txt").read_bytes() == b"after\n"
+229+     finally:
+230+         shutil.rmtree(backup, ignore_errors=True)
+231+
+232+
+233+ def test_backup_directory_symlink_rejected(tmp_path) -> None:
+234+     root = tmp_path / "root"
+235+     root.mkdir()
+236+     (root / "a.txt").write_bytes(b"before\n")
+237+     backup, _plan = prepared_backup(
+238+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+239+     )
+240+     link = tmp_path / "backup-link"
+241+     make_symlink(backup, link, directory=True)
+242+     try:
+243+         with pytest.raises(pp.BackupError, match="symlink"):
+244+             pp.undo_backup(link)
+245+     finally:
+246+         shutil.rmtree(backup, ignore_errors=True)
+247+
+248+
+249+ def test_cli_undo_requires_target_when_cwd_differs(tmp_path) -> None:
+250+     root = tmp_path / "root"
+251+     root.mkdir()
+252+     (root / "a.txt").write_bytes(b"before\n")
+253+     patch_file = write_patch(
+254+         tmp_path, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+255+     )
+256+     applied = run_cli(
+257+         "apply", str(patch_file), "-d", str(root), cwd=root
+258+     )
+259+     assert applied.returncode == 0, applied.stderr
+260+     backup = backup_path(applied.stdout)
+261+
+262+     refused = run_cli("undo", str(backup), cwd=tmp_path)
+263+     assert refused.returncode == 1
+264+     assert "tidak cocok" in refused.stderr
+265+     assert (root / "a.txt").read_bytes() == b"after\n"
+266+
+267+     undone = run_cli(
+268+         "undo", str(backup), "--target", str(root), cwd=tmp_path
+269+     )
+270+     assert undone.returncode == 0, undone.stderr
+271+     assert (root / "a.txt").read_bytes() == b"before\n"
+272+
+273+
+274+ # ---------------------------------------------------------------------------
+275+ # 4. Deteksi konflik undo terhadap state pasca-apply
+276+ # ---------------------------------------------------------------------------
+277+
+278+ def test_manifest_v3_contains_post_apply_state(tmp_path) -> None:
+279+     root = tmp_path / "root"
+280+     root.mkdir()
+281+     (root / "a.txt").write_bytes(b"before\n")
+282+     backup, _plan = prepared_backup(
+283+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+284+     )
+285+     try:
+286+         manifest = read_manifest(backup)
+287+         assert manifest["version"] == 3
+288+         entry = manifest["files"][0]
+289+         assert entry["after_exists"] is True
+290+         assert entry["after_sha256"]
+291+         assert entry["after_size"] == len(b"after\n")
+292+     finally:
+293+         shutil.rmtree(backup, ignore_errors=True)
+294+
+295+
+296+ def test_undo_conflict_modified_file_is_not_overwritten(tmp_path) -> None:
+297+     root = tmp_path / "root"
+298+     root.mkdir()
+299+     target = root / "a.txt"
+300+     target.write_bytes(b"before\n")
+301+     backup, _plan = prepared_backup(
+302+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+303+     )
+304+     try:
+305+         target.write_bytes(b"user edit\n")
+306+         with pytest.raises(pp.BackupError, match="Konflik undo"):
+307+             pp.undo_backup(backup)
+308+         assert target.read_bytes() == b"user edit\n"
+309+         assert backup.exists()
+310+         assert pp.undo_backup(backup, force=True) == 0
+311+         assert target.read_bytes() == b"before\n"
+312+     finally:
+313+         shutil.rmtree(backup, ignore_errors=True)
+314+
+315+
+316+ def test_undo_conflict_recreated_deleted_file(tmp_path) -> None:
+317+     root = tmp_path / "root"
+318+     root.mkdir()
+319+     target = root / "gone.txt"
+320+     target.write_bytes(b"gone\n")
+321+     backup, _plan = prepared_backup(
+322+         root, "--- gone.txt\n+++ gone.txt\ndelete file\n1- gone\n"
+323+     )
+324+     try:
+325+         target.write_bytes(b"recreated by user\n")
+326+         with pytest.raises(pp.BackupError, match="Konflik undo"):
+327+             pp.undo_backup(backup)
+328+         assert target.read_bytes() == b"recreated by user\n"
+329+         assert pp.undo_backup(backup, force=True) == 0
+330+         assert target.read_bytes() == b"gone\n"
+331+     finally:
+332+         shutil.rmtree(backup, ignore_errors=True)
+333+
+334+
+335+ def test_undo_conflict_modified_new_file(tmp_path) -> None:
+336+     root = tmp_path / "root"
+337+     root.mkdir()
+338+     backup, _plan = prepared_backup(
+339+         root, "--- new.txt\n+++ new.txt\nnew file\n1+ created\n"
+340+     )
+341+     target = root / "new.txt"
+342+     try:
+343+         target.write_bytes(b"user changed\n")
+344+         with pytest.raises(pp.BackupError, match="Konflik undo"):
+345+             pp.undo_backup(backup)
+346+         assert target.read_bytes() == b"user changed\n"
+347+         assert pp.undo_backup(backup, force=True) == 0
+348+         assert not target.exists()
+349+     finally:
+350+         shutil.rmtree(backup, ignore_errors=True)
+351+
+352+
+353+ def test_manifest_v3_missing_after_state_rejected(tmp_path) -> None:
+354+     root = tmp_path / "root"
+355+     root.mkdir()
+356+     (root / "a.txt").write_bytes(b"before\n")
+357+     backup, _plan = prepared_backup(
+358+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+359+     )
+360+     try:
+361+         manifest = read_manifest(backup)
+362+         manifest["files"][0].pop("after_exists")
+363+         write_manifest(backup, manifest)
+364+         with pytest.raises(pp.BackupError, match="state pasca-apply"):
+365+             pp.undo_backup(backup)
+366+         assert (root / "a.txt").read_bytes() == b"after\n"
+367+     finally:
+368+         shutil.rmtree(backup, ignore_errors=True)
+369+
+370+
+371+ @pytest.mark.parametrize(
+372+     "field, value",
+373+     [
+374+         ("after_sha256", "z" * 64),
+375+         ("after_size", -1),
+376+         ("after_exists", "yes"),
+377+     ],
+378+ )
+379+ def test_manifest_invalid_after_metadata_rejected(tmp_path, field, value) -> None:
+380+     root = tmp_path / "root"
+381+     root.mkdir()
+382+     (root / "a.txt").write_bytes(b"before\n")
+383+     backup, _plan = prepared_backup(
+384+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+385+     )
+386+     try:
+387+         manifest = read_manifest(backup)
+388+         manifest["files"][0][field] = value
+389+         write_manifest(backup, manifest)
+390+         with pytest.raises(pp.BackupError):
+391+             pp.undo_backup(backup)
+392+         assert (root / "a.txt").read_bytes() == b"after\n"
+393+     finally:
+394+         shutil.rmtree(backup, ignore_errors=True)
+395+
+396+
+397+ def test_manifest_inconsistent_after_metadata_rejected(tmp_path) -> None:
+398+     root = tmp_path / "root"
+399+     root.mkdir()
+400+     (root / "a.txt").write_bytes(b"before\n")
+401+     backup, _plan = prepared_backup(
+402+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+403+     )
+404+     try:
+405+         manifest = read_manifest(backup)
+406+         manifest["files"][0]["after_exists"] = False
+407+         write_manifest(backup, manifest)
+408+         with pytest.raises(pp.BackupError, match="tidak konsisten"):
+409+             pp.undo_backup(backup)
+410+     finally:
+411+         shutil.rmtree(backup, ignore_errors=True)
+412+
+413+
+414+ def test_legacy_manifest_without_after_state_still_supported(
+415+     tmp_path, capsys
+416+ ) -> None:
+417+     root = tmp_path / "root"
+418+     root.mkdir()
+419+     (root / "a.txt").write_bytes(b"before\n")
+420+     backup, _plan = prepared_backup(
+421+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+422+     )
+423+     try:
+424+         manifest = read_manifest(backup)
+425+         for entry in manifest["files"]:
+426+             entry.pop("after_exists", None)
+427+             entry.pop("after_sha256", None)
+428+             entry.pop("after_size", None)
+429+         manifest["version"] = 2
+430+         write_manifest(backup, manifest)
+431+         assert pp.undo_backup(backup) == 0
+432+         assert (root / "a.txt").read_bytes() == b"before\n"
+433+         assert "state pasca-apply" in capsys.readouterr().err
+434+     finally:
+435+         shutil.rmtree(backup, ignore_errors=True)
+436+
+437+
+438+ # ---------------------------------------------------------------------------
+439+ # 6. Preservasi newline/empty file pada operasi baru
+440+ # ---------------------------------------------------------------------------
+441+
+442+ def test_empty_file_prepend_and_append(tmp_path) -> None:
+443+     (tmp_path / "empty.txt").write_bytes(b"")
+444+     plan = make_plan(tmp_path, "--- empty.txt\n+++ empty.txt\n1+ one\n")
+445+     pp.commit_plan(plan)
+446+     assert (tmp_path / "empty.txt").read_bytes() == b"one\n"
+447+
+448+
+449+ def test_crlf_file_preserved_when_adding(tmp_path) -> None:
+450+     (tmp_path / "crlf.txt").write_bytes(b"a\r\nb\r\n")
+451+     plan = make_plan(tmp_path, "--- crlf.txt\n+++ crlf.txt\n0+ x\n")
+452+     pp.commit_plan(plan)
+453+     assert (tmp_path / "crlf.txt").read_bytes() == b"x\r\na\r\nb\r\n"
+454+
+455+
+456+ def test_no_final_newline_preserved_when_appending(tmp_path) -> None:
+457+     (tmp_path / "eof.txt").write_bytes(b"a\nb")
+458+     plan = make_plan(tmp_path, "--- eof.txt\n+++ eof.txt\n2+ c\n")
+459+     pp.commit_plan(plan)
+460+     assert (tmp_path / "eof.txt").read_bytes() == b"a\nb\nc"
+

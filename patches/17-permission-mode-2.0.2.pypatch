@@ -1,0 +1,756 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+120- __version__ = "2.0.1"
+119+ __version__ = "2.0.2"
+1506+ def _apply_explicit_mode(
+1506+\e\s\s\s\sfd:\sint,
+1506+\e\s\s\s\sname:\sstr,
+1506+\e\s\s\s\smode:\sint,
+1506+\e\s\s\s\s*,
+1506+\e\s\s\s\starget:\sPath,
+1506+\e\s\s\s\sparent_fd:\sint\s|\sNone\s=\sNone,
+1506+ ) -> None:
+1506+\e\s\s\s\s"""Terapkan\smode\seksplisit\ske\sfile\ssementara\ssebelum\sdipublikasikan.
+1506+
+1506+\e\s\s\s\sUtamakan\s``os.fchmod()``\sberbasis\sdescriptor.\sKegagalan\sapa\spun\sdari
+1506+\e\s\s\s\soperasi\spermission\stidak\spernah\sdiabaikan;\soperasi\sharus\sdibatalkan
+1506+\e\s\s\s\ssebelum\sfile\ssementara\sdipublikasikan.\sFallback\spath-based\s``os.chmod()``
+1506+\e\s\s\s\shanya\sdipakai\sbila\s``fchmod``\stidak\stersedia\sdi\splatform\satau\ssecara
+1506+\e\s\s\s\seksplisit\smelaporkan\s``NotImplementedError``;\skegagalan\sfallback\stetap
+1506+\e\s\s\s\sdipropagasikan\ssebagai\serror.
+1506+\e\s\s\s\s"""
+1506+\e\s\s\s\sfchmod\s=\sgetattr(os,\s"fchmod",\sNone)
+1506+\e\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\sif\sfchmod\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sfchmod(fd,\smode)
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\sNotImplementedError:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sfchmod\s=\sNone
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\selse:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\s\s\s\s\sif\sparent_fd\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(name,\smode,\sdir_fd=parent_fd)
+1506+\e\s\s\s\s\s\s\s\selse:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(name,\smode)
+1506+\e\s\s\s\sexcept\s(OSError,\sNotImplementedError,\sTypeError)\sas\sexc:
+1506+\e\s\s\s\s\s\s\s\sraise\sPatchApplyError(
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sf"gagal\smengatur\smode\s{mode:04o}\suntuk\s{target}:\s{exc}"
+1506+\e\s\s\s\s\s\s\s\s)\sfrom\sexc
+1506+
+1506+
+1506+ def _cleanup_created_target(
+1506+\e\s\s\s\sfd:\sint,
+1506+\e\s\s\s\sname:\sstr,
+1506+\e\s\s\s\s*,
+1506+\e\s\s\s\sparent_fd:\sint\s|\sNone\s=\sNone,
+1506+\e\s\s\s\spath:\sPath\s|\sNone\s=\sNone,
+1506+ ) -> None:
+1506+\e\s\s\s\s"""Tutup\sdescriptor\sdan\shapus\starget\sO_EXCL\shanya\sjika\smasih\sfile\syang\ssama.
+1506+
+1506+\e\s\s\s\sIdentitas\s``(st_dev,\sst_ino)``\sdibandingkan\ssebelum\sunlink\ssehingga\starget
+1506+\e\s\s\s\syang\ssudah\sdiganti\sproses\seksternal\stidak\sikut\sdihapus\ssaat\spembersihan
+1506+\e\s\s\s\skegagalan\spermission.
+1506+\e\s\s\s\s"""
+1506+\e\s\s\s\sidentity:\stuple[int,\sint]\s|\sNone\s=\sNone
+1506+\e\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\sown\s=\sos.fstat(fd)
+1506+\e\s\s\s\s\s\s\s\sidentity\s=\s(own.st_dev,\sown.st_ino)
+1506+\e\s\s\s\sexcept\sOSError:
+1506+\e\s\s\s\s\s\s\s\sidentity\s=\sNone
+1506+\e\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\sos.close(fd)
+1506+\e\s\s\s\sexcept\sOSError:
+1506+\e\s\s\s\s\s\s\s\spass
+1506+\e\s\s\s\sif\sidentity\sis\sNone:
+1506+\e\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\sif\sparent_fd\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\scurrent\s=\sos.stat(name,\sdir_fd=parent_fd,\sfollow_symlinks=False)
+1506+\e\s\s\s\s\s\s\s\selif\spath\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\scurrent\s=\sos.lstat(path)
+1506+\e\s\s\s\s\s\s\s\selse:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\sexcept\sOSError:
+1506+\e\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\sif\snot\sstat.S_ISREG(current.st_mode):
+1506+\e\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\sif\s(current.st_dev,\scurrent.st_ino)\s!=\sidentity:
+1506+\e\s\s\s\s\s\s\s\sreturn
+1506+\e\s\s\s\stry:
+1506+\e\s\s\s\s\s\s\s\sif\sparent_fd\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sos.unlink(name,\sdir_fd=parent_fd)
+1506+\e\s\s\s\s\s\s\s\selif\spath\sis\snot\sNone:
+1506+\e\s\s\s\s\s\s\s\s\s\s\s\sos.unlink(path)
+1506+\e\s\s\s\sexcept\sOSError:
+1506+\e\s\s\s\s\s\s\s\spass
+1506+
+1506+
+1540-\e\s\s\s\s\s\s\s\sif\seffective_mode\sis\snot\sNone:
+1541-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1542-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(tmp_name,\seffective_mode,\sdir_fd=parent_fd)
+1543-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\s(OSError,\sNotImplementedError,\sTypeError):
+1544-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\sif\seffective_mode\sis\snot\sNone:
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\stmp_name,
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\seffective_mode,
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sparent_fd=parent_fd,
+1539+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1574-\e\s\s\s\s``mode``\seksplisit\sditerapkan\spersis\s(mis.\srestore\sbackup).\sJika\s``mode``
+1575-\e\s\s\s\sNone,\sfile\syang\ssudah\sada\smempertahankan\smode\ssaat\sini\sdan\sfile\sbaru
+1576-\e\s\s\s\smemakai\sdefault\snormal\s0666\s&\s~umask\stanpa\smemanggil\sos.umask().
+1573+\e\s\s\s\s``mode``\seksplisit\sditerapkan\slewat\sdescriptor\ssebelum\spublikasi\s(pada
+1573+\e\s\s\s\splatform\sPOSIX\sdengan\smode\sbit\slengkap,\snilainya\sdipulihkan\spersis;
+1573+\e\s\s\s\splatform\slain\smengikuti\sdukungan\smode\splatform\sdan\skegagalannya\stidak
+1573+\e\s\s\s\sdiabaikan).\sJika\s``mode``\sNone,\sfile\syang\ssudah\sada\smempertahankan\smode
+1573+\e\s\s\s\ssaat\sini\sdan\sfile\sbaru\smemakai\sdefault\snormal\s0666\s&\s~umask\stanpa
+1573+\e\s\s\s\smemanggil\sos.umask().
+1612-\e\s\s\s\s\s\s\s\sif\seffective_mode\sis\snot\sNone:
+1613-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1614-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(tmp_name,\seffective_mode)
+1615-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\sOSError:
+1616-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\sif\seffective_mode\sis\snot\sNone:
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\stmp_name,
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\seffective_mode,
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1611+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1618+\e\s\s\s\sexcept\sPatchApplyError:
+1618+\e\s\s\s\s\s\s\s\sraise
+1654-\e\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1655-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1656-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(tmp_name,\smode,\sdir_fd=parent_fd)
+1657-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\s(OSError,\sNotImplementedError,\sTypeError):
+1658-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\stmp_name,
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\smode,
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sparent_fd=parent_fd,
+1653+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1692-\e\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1693-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1694-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(path.name,\smode,\sdir_fd=parent_fd)
+1695-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\s(OSError,\sNotImplementedError,\sTypeError):
+1696-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1698-\e\s\s\s\s\s\s\s\s\s\s\s\swith\sos.fdopen(out_fd,\s"wb")\sas\shandle:
+1697+\e\s\s\s\s\s\s\s\s\s\s\s\swith\sos.fdopen(out_fd,\s"wb",\sclosefd=False)\sas\shandle:
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spath.name,
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\smode,
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sparent_fd=parent_fd,
+1701+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1702+\e\s\s\s\s\s\s\s\s\s\s\s\s_cleanup_created_target(out_fd,\spath.name,\sparent_fd=parent_fd)
+1702+\e\s\s\s\s\s\s\s\s\s\s\s\sraise
+1702+\e\s\s\s\s\s\s\s\selse:
+1704-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.unlink(path.name,\sdir_fd=parent_fd)
+1703+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.close(out_fd)
+1707-\e\s\s\s\s\s\s\s\s\s\s\s\sraise
+1739-\e\s\s\s\spersis,\smis.\ssaat\srollback\smemulihkan\sfile\syang\sdihapus\sdengan\smode
+1740-\e\s\s\s\saslinya.\sUtamakan\shard-link\sdari\sfile\ssementara\s(atomic,\sgagal\sjika\starget
+1741-\e\s\s\s\sada);\sfallback\ske\sO_EXCL\sjika\sfilesystem\stidak\smendukung\shard-link.
+1738+\e\s\s\s\slewat\sdescriptor\ssebelum\sfile\sdipublikasikan;\spada\sPOSIX\snilainya
+1738+\e\s\s\s\sdipulihkan\spersis,\ssedangkan\splatform\stanpa\smode\sbit\sPOSIX\slengkap
+1738+\e\s\s\s\smengikuti\sdukungan\splatform\sdan\skegagalan\smode\stetap\sdilaporkan.\sUtamakan
+1738+\e\s\s\s\shard-link\sdari\sfile\ssementara\s(atomic,\sgagal\sjika\starget\sada);\sfallback\ske
+1738+\e\s\s\s\sO_EXCL\sjika\sfilesystem\stidak\smendukung\shard-link.
+1769-\e\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1770-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1771-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(tmp_name,\smode)
+1772-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\sOSError:
+1773-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\stmp_name,
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\smode,
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1768+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1792-\e\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1793-\e\s\s\s\s\s\s\s\s\s\s\s\stry:
+1794-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(str(path),\smode)
+1795-\e\s\s\s\s\s\s\s\s\s\s\s\sexcept\sOSError:
+1796-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\spass
+1798-\e\s\s\s\s\s\s\s\s\s\s\s\swith\sos.fdopen(out_fd,\s"wb")\sas\shandle:
+1797+\e\s\s\s\s\s\s\s\s\s\s\s\swith\sos.fdopen(out_fd,\s"wb",\sclosefd=False)\sas\shandle:
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sif\smode\sis\snot\sNone:
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s_apply_explicit_mode(
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\shandle.fileno(),
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sstr(path),
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\smode,
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget=path,
+1801+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s)
+1802+\e\s\s\s\s\s\s\s\s\s\s\s\s_cleanup_created_target(out_fd,\sstr(path),\spath=path)
+1802+\e\s\s\s\s\s\s\s\s\s\s\s\sraise
+1802+\e\s\s\s\s\s\s\s\selse:
+1804-\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.unlink(path)
+1803+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sos.close(out_fd)
+1807-\e\s\s\s\s\s\s\s\s\s\s\s\sraise
+3319-\e\s\s\s\s\s\s\s\stry:
+3320-\e\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(tmp_name,\s0o600)
+3321-\e\s\s\s\s\s\s\s\sexcept\sOSError:
+3322-\e\s\s\s\s\s\s\s\s\s\s\s\spass
+3318+\e\s\s\s\s\s\s\s\s#\sFile\ssementara\ssudah\sdibuat\sdengan\smode\s0o600\s(lihat
+3318+\e\s\s\s\s\s\s\s\s#\s_create_temp_path),\ssehingga\schmod\stambahan\stidak\sdiperlukan.
+--- README.md
++++ README.md
+1- # PyPatch 2.0.1
+0+ # PyPatch 2.0.2
+10+ Versi 2.0.2 menjadikan kegagalan pengaturan mode (`chmod`/`fchmod`) saat
+10+ penulisan atomik dan rollback sebagai error eksplisit, menerapkan mode lewat
+10+ descriptor sebelum file dipublikasikan, dan membersihkan target fallback
+10+ `O_EXCL` secara aman.
+286-\e\s\sNon-dirfd\sfallback\sdan\sWindows\smemakai\saturan\smode\syang\ssama.
+285+\e\s\sMode\seksplisit\sditerapkan\slewat\sdescriptor\s(`os.fchmod()`)\ske\sfile\ssementara
+285+\e\s\ssebelum\spublikasi;\skegagalan\s`chmod`/`fchmod`\stidak\spernah\sdiabaikan,\soperasi
+285+\e\s\sdibatalkan,\sfile\ssementara\sdihapus,\sdan\spada\spenulisan\satomik\sfile\stujuan
+285+\e\s\slama\sdipertahankan.\sFallback\s`O_EXCL`\smembersihkan\starget\syang\sbaru\sdibuat
+285+\e\s\shanya\sjika\smasih\sfile\syang\ssama,\ssehingga\spengganti\seksternal\stidak\sterhapus.
+285+\e\s\sNon-dirfd\sfallback\sdan\sWindows\smemakai\saturan\smode\syang\ssama\ssesuai\sdukungan
+285+\e\s\splatform\s(lihat\sKeterbatasan\syang\sdiketahui).
+294-\e\s\stidak\sdiikuti.\sKegagalan\srollback\sdilaporkan\ssebagai
+295-\e\s\s`rollback\sTIDAK\slengkap`\sdan\sbackup\sdipertahankan.
+293+\e\s\stidak\sdiikuti.\sKegagalan\srollback,\stermasuk\skegagalan\spemulihan\smode
+293+\e\s\s(`chmod`/`fchmod`),\sdilaporkan\ssebagai\s`rollback\sTIDAK\slengkap`\sdan\sbackup
+293+\e\s\sdipertahankan;\srollback\stidak\spernah\smelaporkan\ssukses\sbila\sizin\sasli\sbelum
+293+\e\s\sdipulihkan.
+337+ - Pada Windows atau filesystem tanpa mode bit POSIX lengkap, `chmod`/`fchmod`
+337+\e\s\stidak\sdapat\smerepresentasikan\sizin\sPOSIX\ssecara\spersis\s(umumnya\shanya
+337+\e\s\satribut\sread-only);\salat\smemakai\ssemantik\smode\syang\sdidukung\splatform\sdan
+337+\e\s\stetap\smelaporkan\skegagalan\soperasi\smode,\stetapi\stidak\smengklaim\spemulihan
+337+\e\s\sizin\sPOSIX\seksak\sdi\sluar\sPOSIX.
+--- tests/test_v2_upgrade.py
++++ tests/test_v2_upgrade.py
+390-\e\s\s\s\sassert\s"2.0.1"\sin\sversion_out.stdout
+389+\e\s\s\s\sassert\s"2.0.2"\sin\sversion_out.stdout
+923-\e\s\s\s\s\s\s\s\s\s\s\s\s"tool_version":\s"2.0.1",
+922+\e\s\s\s\s\s\s\s\s\s\s\s\s"tool_version":\s"2.0.2",
+1172-\e\s\s\s\sassert\sdata["tool_version"]\s==\s"2.0.1"
+1171+\e\s\s\s\sassert\sdata["tool_version"]\s==\s"2.0.2"
+--- tests/test_audit_202.py
++++ tests/test_audit_202.py
+new file
+1+ from __future__ import annotations
+2+
+3+ import io
+4+ import os
+5+ import stat
+6+ import zipfile
+7+ from pathlib import Path
+8+
+9+ import pytest
+10+ from conftest import patch_text
+11+
+12+ import pypatch as pp
+13+
+14+
+15+ def make_plan(root: Path, body: str) -> pp.Plan:
+16+\e\s\s\s\splan\s=\spp.build_plan(pp.parse(patch_text(body)),\sroot)
+17+\e\s\s\s\sif\splan.errors:
+18+\e\s\s\s\s\s\s\s\sraise\spp.PlanError(plan.errors)
+19+\e\s\s\s\sreturn\splan
+20+
+21+
+22+ def fail_mode_ops(monkeypatch, exc_type: type[BaseException] = PermissionError) -> None:
+23+\e\s\s\s\sdef\sfail(*_args,\s**_kwargs):
+24+\e\s\s\s\s\s\s\s\sraise\sexc_type("operasi\smode\sditolak")
+25+
+26+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sfail,\sraising=False)
+27+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\sfail)
+28+
+29+
+30+ def forbid_hardlink(monkeypatch) -> None:
+31+\e\s\s\s\sdef\sfail_link(*_args,\s**_kwargs):
+32+\e\s\s\s\s\s\s\s\sraise\sOSError("hardlink\stidak\sdidukung")
+33+
+34+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"link",\sfail_link)
+35+
+36+
+37+ # ---------------------------------------------------------------------------
+38+ # A. Atomic create: kegagalan mode eksplisit tidak boleh mempublikasikan file
+39+ # ---------------------------------------------------------------------------
+40+
+41+
+42+ def test_atomic_create_explicit_mode_failure_aborts_without_publish(
+43+\e\s\s\s\stmp_path,\smonkeypatch
+44+ ) -> None:
+45+\e\s\s\s\sother\s=\stmp_path\s/\s"other.txt"
+46+\e\s\s\s\sother.write_bytes(b"other\\n")
+47+\e\s\s\s\sif\sos.name\s!=\s"nt":
+48+\e\s\s\s\s\s\s\s\sos.chmod(other,\s0o640)
+49+\e\s\s\s\sother_state\s=\s(other.read_bytes(),\sstat.S_IMODE(other.stat().st_mode))
+50+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+51+\e\s\s\s\sfail_mode_ops(monkeypatch)
+52+
+53+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+54+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+55+
+56+\e\s\s\s\sassert\snot\starget.exists()
+57+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\stmp_path.iterdir())\s==\s["other.txt"]
+58+\e\s\s\s\sassert\s(other.read_bytes(),\sstat.S_IMODE(other.stat().st_mode))\s==\sother_state
+59+
+60+
+61+ @pytest.mark.parametrize("exc_type", [OSError, NotImplementedError, TypeError])
+62+ def test_explicit_mode_errors_are_never_ignored(
+63+\e\s\s\s\stmp_path,\smonkeypatch,\sexc_type
+64+ ) -> None:
+65+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+66+\e\s\s\s\sfail_mode_ops(monkeypatch,\sexc_type)
+67+
+68+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+69+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+70+
+71+\e\s\s\s\sassert\snot\starget.exists()
+72+\e\s\s\s\sassert\slist(tmp_path.iterdir())\s==\s[]
+73+
+74+
+75+ def test_explicit_mode_applied_before_publication(tmp_path, monkeypatch) -> None:
+76+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+77+\e\s\s\s\sexisting\s=\stmp_path\s/\s"existing.txt"
+78+\e\s\s\s\sexisting.write_bytes(b"old\\n")
+79+\e\s\s\s\soriginal_fchmod\s=\sgetattr(pp.os,\s"fchmod",\sNone)
+80+\e\s\s\s\sif\soriginal_fchmod\sis\sNone:
+81+\e\s\s\s\s\s\s\s\spytest.skip("fchmod\stidak\stersedia")
+82+
+83+\e\s\s\s\sseen:\slist[tuple[bool,\sbool,\sbytes]]\s=\s[]
+84+
+85+\e\s\s\s\sdef\sspy(fd:\sint,\smode:\sint)\s->\sNone:
+86+\e\s\s\s\s\s\s\s\sseen.append(
+87+\e\s\s\s\s\s\s\s\s\s\s\s\s(
+88+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\starget.exists(),
+89+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sexisting.read_bytes()\s==\sb"old\\n",
+90+\e\s\s\s\s\s\s\s\s\s\s\s\s\s\s\s\sb"",
+91+\e\s\s\s\s\s\s\s\s\s\s\s\s)
+92+\e\s\s\s\s\s\s\s\s)
+93+\e\s\s\s\s\s\s\s\soriginal_fchmod(fd,\smode)
+94+
+95+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sspy)
+96+\e\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+97+\e\s\s\s\spp._atomic_write_bytes(existing,\sb"new\\n",\s0o644)
+98+
+99+\e\s\s\s\sassert\sseen\s==\s[(False,\sTrue,\sb""),\s(True,\sTrue,\sb"")]
+100+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"new\\n"
+101+\e\s\s\s\sassert\sexisting.read_bytes()\s==\sb"new\\n"
+102+
+103+
+104+ def test_default_create_mode_does_not_call_chmod(tmp_path, monkeypatch) -> None:
+105+\e\s\s\s\sdef\sforbidden(*_args,\s**_kwargs):
+106+\e\s\s\s\s\s\s\s\sraise\sAssertionError("chmod/fchmod\stidak\sboleh\sdipanggil\suntuk\smode\sdefault")
+107+
+108+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sforbidden,\sraising=False)
+109+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\sforbidden)
+110+\e\s\s\s\starget\s=\stmp_path\s/\s"default.txt"
+111+\e\s\s\s\spp._atomic_create_bytes(target,\sb"default\\n")
+112+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"default\\n"
+113+
+114+
+115+ # ---------------------------------------------------------------------------
+116+ # B. Atomic write: kegagalan mode eksplisit mempertahankan file asli
+117+ # ---------------------------------------------------------------------------
+118+
+119+
+120+ def test_atomic_write_explicit_mode_failure_preserves_original(
+121+\e\s\s\s\stmp_path,\smonkeypatch
+122+ ) -> None:
+123+\e\s\s\s\starget\s=\stmp_path\s/\s"existing.txt"
+124+\e\s\s\s\starget.write_bytes(b"old\\n")
+125+\e\s\s\s\sif\sos.name\s!=\s"nt":
+126+\e\s\s\s\s\s\s\s\sos.chmod(target,\s0o644)
+127+\e\s\s\s\sbefore_mode\s=\sstat.S_IMODE(target.stat().st_mode)
+128+\e\s\s\s\sfail_mode_ops(monkeypatch)
+129+
+130+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+131+\e\s\s\s\s\s\s\s\spp._atomic_write_bytes(target,\sb"new\\n",\s0o644)
+132+
+133+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"old\\n"
+134+\e\s\s\s\sassert\sstat.S_IMODE(target.stat().st_mode)\s==\sbefore_mode
+135+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\stmp_path.iterdir())\s==\s["existing.txt"]
+136+
+137+
+138+ def test_atomic_write_preserve_existing_mode_failure_aborts(
+139+\e\s\s\s\stmp_path,\smonkeypatch
+140+ ) -> None:
+141+\e\s\s\s\starget\s=\stmp_path\s/\s"existing.txt"
+142+\e\s\s\s\starget.write_bytes(b"old\\n")
+143+\e\s\s\s\sif\sos.name\s!=\s"nt":
+144+\e\s\s\s\s\s\s\s\sos.chmod(target,\s0o640)
+145+\e\s\s\s\sbefore_mode\s=\sstat.S_IMODE(target.stat().st_mode)
+146+\e\s\s\s\sfail_mode_ops(monkeypatch)
+147+
+148+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+149+\e\s\s\s\s\s\s\s\spp._atomic_write_bytes(target,\sb"new\\n")
+150+
+151+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"old\\n"
+152+\e\s\s\s\sassert\sstat.S_IMODE(target.stat().st_mode)\s==\sbefore_mode
+153+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\stmp_path.iterdir())\s==\s["existing.txt"]
+154+
+155+
+156+ def test_chmod_fallback_failure_is_not_ignored(tmp_path, monkeypatch) -> None:
+157+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+158+\e\s\s\s\smonkeypatch.delattr(pp.os,\s"fchmod",\sraising=False)
+159+
+160+\e\s\s\s\sdef\sfail_chmod(*_args,\s**_kwargs):
+161+\e\s\s\s\s\s\s\s\sraise\sPermissionError("chmod\sditolak")
+162+
+163+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\sfail_chmod)
+164+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+165+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+166+\e\s\s\s\sassert\snot\starget.exists()
+167+\e\s\s\s\sassert\slist(tmp_path.iterdir())\s==\s[]
+168+
+169+
+170+ def test_fchmod_notimplemented_falls_back_to_chmod(tmp_path, monkeypatch) -> None:
+171+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+172+\e\s\s\s\soriginal_chmod\s=\spp.os.chmod
+173+\e\s\s\s\scalls:\slist[int]\s=\s[]
+174+
+175+\e\s\s\s\sdef\sunsupported_fchmod(_fd:\sint,\s_mode:\sint)\s->\sNone:
+176+\e\s\s\s\s\s\s\s\sraise\sNotImplementedError("fchmod\stidak\sdidukung")
+177+
+178+\e\s\s\s\sdef\sspy_chmod(path,\smode:\sint,\s**kwargs)\s->\sNone:
+179+\e\s\s\s\s\s\s\s\scalls.append(mode)
+180+\e\s\s\s\s\s\s\s\soriginal_chmod(path,\smode,\s**kwargs)
+181+
+182+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sunsupported_fchmod)
+183+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\sspy_chmod)
+184+\e\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o640)
+185+
+186+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"new\\n"
+187+\e\s\s\s\sassert\scalls\s==\s[0o640]
+188+\e\s\s\s\sif\sos.name\s!=\s"nt":
+189+\e\s\s\s\s\s\s\s\sassert\sstat.S_IMODE(target.stat().st_mode)\s==\s0o640
+190+
+191+
+192+ @pytest.mark.skipif(os.name == "nt", reason="mode bit POSIX tidak representatif")
+193+ def test_chmod_fallback_success_explicit_mode(tmp_path, monkeypatch) -> None:
+194+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+195+\e\s\s\s\smonkeypatch.delattr(pp.os,\s"fchmod",\sraising=False)
+196+\e\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o640)
+197+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"new\\n"
+198+\e\s\s\s\sassert\sstat.S_IMODE(target.stat().st_mode)\s==\s0o640
+199+
+200+
+201+ # ---------------------------------------------------------------------------
+202+ # C. Rollback: kegagalan pemulihan mode dilaporkan TIDAK lengkap
+203+ # ---------------------------------------------------------------------------
+204+
+205+
+206+ def test_rollback_reports_permission_restore_failure_incomplete(
+207+\e\s\s\s\stmp_path,\smonkeypatch
+208+ ) -> None:
+209+\e\s\s\s\sroot\s=\stmp_path\s/\s"project"
+210+\e\s\s\s\sroot.mkdir()
+211+\e\s\s\s\sfirst\s=\sroot\s/\s"a.txt"
+212+\e\s\s\s\ssecond\s=\sroot\s/\s"b.txt"
+213+\e\s\s\s\sfirst.write_bytes(b"before-a\\n")
+214+\e\s\s\s\ssecond.write_bytes(b"before-b\\n")
+215+\e\s\s\s\sif\sos.name\s!=\s"nt":
+216+\e\s\s\s\s\s\s\s\sos.chmod(first,\s0o640)
+217+\e\s\s\s\s\s\s\s\sos.chmod(second,\s0o640)
+218+\e\s\s\s\splan\s=\smake_plan(
+219+\e\s\s\s\s\s\s\s\sroot,
+220+\e\s\s\s\s\s\s\s\s"---\sa.txt\\n+++\sa.txt\\n1-\sbefore-a\\n1+\safter-a\\n"
+221+\e\s\s\s\s\s\s\s\s"---\sb.txt\\n+++\sb.txt\\n1-\sbefore-b\\n1+\safter-b\\n",
+222+\e\s\s\s\s)
+223+\e\s\s\s\soriginal_write\s=\spp._atomic_write_bytes
+224+\e\s\s\s\soriginal_fchmod\s=\sgetattr(pp.os,\s"fchmod",\sNone)
+225+\e\s\s\s\soriginal_chmod\s=\spp.os.chmod
+226+\e\s\s\s\sstate\s=\s{"fail_mode":\sFalse}
+227+
+228+\e\s\s\s\sdef\sfail_permission_op(*_args,\s**_kwargs):
+229+\e\s\s\s\s\s\s\s\sraise\sPermissionError("operasi\smode\sditolak\ssaat\srollback")
+230+
+231+\e\s\s\s\sdef\scontrolled_fchmod(fd:\sint,\smode:\sint)\s->\sNone:
+232+\e\s\s\s\s\s\s\s\sif\sstate["fail_mode"]:
+233+\e\s\s\s\s\s\s\s\s\s\s\s\sfail_permission_op()
+234+\e\s\s\s\s\s\s\s\sif\soriginal_fchmod\sis\sNone:
+235+\e\s\s\s\s\s\s\s\s\s\s\s\sraise\sPermissionError("fchmod\stidak\stersedia")
+236+\e\s\s\s\s\s\s\s\soriginal_fchmod(fd,\smode)
+237+
+238+\e\s\s\s\sdef\scontrolled_chmod(path,\smode:\sint,\s**kwargs)\s->\sNone:
+239+\e\s\s\s\s\s\s\s\sif\sstate["fail_mode"]:
+240+\e\s\s\s\s\s\s\s\s\s\s\s\sfail_permission_op()
+241+\e\s\s\s\s\s\s\s\soriginal_chmod(path,\smode,\s**kwargs)
+242+
+243+\e\s\s\s\sdef\sflaky_write(path,\sdata,\smode=None):
+244+\e\s\s\s\s\s\s\s\sif\sPath(path).name\s==\s"b.txt"\sand\sdata\s==\sb"after-b\\n":
+245+\e\s\s\s\s\s\s\s\s\s\s\s\sstate["fail_mode"]\s=\sTrue
+246+\e\s\s\s\s\s\s\s\s\s\s\s\sraise\sOSError("disk\spenuh")
+247+\e\s\s\s\s\s\s\s\sreturn\soriginal_write(path,\sdata,\smode)
+248+
+249+\e\s\s\s\sif\soriginal_fchmod\sis\sNone:
+250+\e\s\s\s\s\s\s\s\smonkeypatch.delattr(pp.os,\s"fchmod",\sraising=False)
+251+\e\s\s\s\s\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\scontrolled_chmod)
+252+\e\s\s\s\selse:
+253+\e\s\s\s\s\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\scontrolled_fchmod)
+254+\e\s\s\s\smonkeypatch.setattr(pp,\s"_atomic_write_bytes",\sflaky_write)
+255+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError)\sas\sexcinfo:
+256+\e\s\s\s\s\s\s\s\spp.commit_plan(plan)
+257+
+258+\e\s\s\s\smessage\s=\sstr(excinfo.value)
+259+\e\s\s\s\sassert\s"rollback\sTIDAK\slengkap"\sin\smessage
+260+\e\s\s\s\sassert\s"a.txt"\sin\smessage
+261+\e\s\s\s\sassert\s"mode"\sin\smessage
+262+\e\s\s\s\sassert\s"semua\sperubahan\sberhasil\sdibatalkan"\snot\sin\smessage
+263+\e\s\s\s\sassert\sfirst.read_bytes()\s==\sb"after-a\\n"
+264+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\sroot.iterdir())\s==\s["a.txt",\s"b.txt"]
+265+
+266+
+267+ def test_rollback_deleted_file_reports_mode_restore_failure(
+268+\e\s\s\s\stmp_path,\smonkeypatch
+269+ ) -> None:
+270+\e\s\s\s\sroot\s=\stmp_path\s/\s"project"
+271+\e\s\s\s\sroot.mkdir()
+272+\e\s\s\s\sdeleted\s=\sroot\s/\s"old.txt"
+273+\e\s\s\s\skept\s=\sroot\s/\s"z.txt"
+274+\e\s\s\s\sdeleted.write_bytes(b"old\\n")
+275+\e\s\s\s\skept.write_bytes(b"before\\n")
+276+\e\s\s\s\sif\sos.name\s!=\s"nt":
+277+\e\s\s\s\s\s\s\s\sos.chmod(deleted,\s0o640)
+278+\e\s\s\s\splan\s=\smake_plan(
+279+\e\s\s\s\s\s\s\s\sroot,
+280+\e\s\s\s\s\s\s\s\s"---\sold.txt\\n+++\sold.txt\\ndelete\sfile\\n1-\sold\\n"
+281+\e\s\s\s\s\s\s\s\s"---\sz.txt\\n+++\sz.txt\\n1-\sbefore\\n1+\safter\\n",
+282+\e\s\s\s\s)
+283+\e\s\s\s\soriginal_write\s=\spp._atomic_write_bytes
+284+\e\s\s\s\soriginal_fchmod\s=\sgetattr(pp.os,\s"fchmod",\sNone)
+285+\e\s\s\s\soriginal_chmod\s=\spp.os.chmod
+286+\e\s\s\s\sstate\s=\s{"fail_mode":\sFalse}
+287+
+288+\e\s\s\s\sdef\sfail_permission_op(*_args,\s**_kwargs):
+289+\e\s\s\s\s\s\s\s\sraise\sPermissionError("operasi\smode\sditolak\ssaat\srollback")
+290+
+291+\e\s\s\s\sdef\scontrolled_fchmod(fd:\sint,\smode:\sint)\s->\sNone:
+292+\e\s\s\s\s\s\s\s\sif\sstate["fail_mode"]:
+293+\e\s\s\s\s\s\s\s\s\s\s\s\sfail_permission_op()
+294+\e\s\s\s\s\s\s\s\sif\soriginal_fchmod\sis\sNone:
+295+\e\s\s\s\s\s\s\s\s\s\s\s\sraise\sPermissionError("fchmod\stidak\stersedia")
+296+\e\s\s\s\s\s\s\s\soriginal_fchmod(fd,\smode)
+297+
+298+\e\s\s\s\sdef\scontrolled_chmod(path,\smode:\sint,\s**kwargs)\s->\sNone:
+299+\e\s\s\s\s\s\s\s\sif\sstate["fail_mode"]:
+300+\e\s\s\s\s\s\s\s\s\s\s\s\sfail_permission_op()
+301+\e\s\s\s\s\s\s\s\soriginal_chmod(path,\smode,\s**kwargs)
+302+
+303+\e\s\s\s\sdef\sflaky_write(path,\sdata,\smode=None):
+304+\e\s\s\s\s\s\s\s\sif\sPath(path).name\s==\s"z.txt"\sand\sdata\s==\sb"after\\n":
+305+\e\s\s\s\s\s\s\s\s\s\s\s\sstate["fail_mode"]\s=\sTrue
+306+\e\s\s\s\s\s\s\s\s\s\s\s\sraise\sOSError("disk\spenuh")
+307+\e\s\s\s\s\s\s\s\sreturn\soriginal_write(path,\sdata,\smode)
+308+
+309+\e\s\s\s\sif\soriginal_fchmod\sis\sNone:
+310+\e\s\s\s\s\s\s\s\smonkeypatch.delattr(pp.os,\s"fchmod",\sraising=False)
+311+\e\s\s\s\s\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\scontrolled_chmod)
+312+\e\s\s\s\selse:
+313+\e\s\s\s\s\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\scontrolled_fchmod)
+314+\e\s\s\s\smonkeypatch.setattr(pp,\s"_atomic_write_bytes",\sflaky_write)
+315+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError)\sas\sexcinfo:
+316+\e\s\s\s\s\s\s\s\spp.commit_plan(plan)
+317+
+318+\e\s\s\s\smessage\s=\sstr(excinfo.value)
+319+\e\s\s\s\sassert\s"rollback\sTIDAK\slengkap"\sin\smessage
+320+\e\s\s\s\sassert\s"old.txt"\sin\smessage
+321+\e\s\s\s\sassert\s"mode"\sin\smessage
+322+\e\s\s\s\sassert\s"semua\sperubahan\sberhasil\sdibatalkan"\snot\sin\smessage
+323+\e\s\s\s\sassert\snot\sdeleted.exists()
+324+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\sroot.iterdir())\s==\s["z.txt"]
+325+
+326+
+327+ # ---------------------------------------------------------------------------
+328+ # D. Fallback non-dirfd, O_EXCL, dan descriptor-relative POSIX
+329+ # ---------------------------------------------------------------------------
+330+
+331+
+332+ def test_non_dirfd_fallback_mode_failure_aborts_write_and_create(
+333+\e\s\s\s\stmp_path,\smonkeypatch
+334+ ) -> None:
+335+\e\s\s\s\smonkeypatch.setattr(pp,\s"_DIRFD_SUPPORTED",\sFalse)
+336+\e\s\s\s\sexisting\s=\stmp_path\s/\s"existing.txt"
+337+\e\s\s\s\sexisting.write_bytes(b"old\\n")
+338+\e\s\s\s\sif\sos.name\s!=\s"nt":
+339+\e\s\s\s\s\s\s\s\sos.chmod(existing,\s0o644)
+340+\e\s\s\s\sbefore_mode\s=\sstat.S_IMODE(existing.stat().st_mode)
+341+\e\s\s\s\sfail_mode_ops(monkeypatch)
+342+
+343+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+344+\e\s\s\s\s\s\s\s\spp._atomic_write_bytes(existing,\sb"new\\n",\s0o644)
+345+\e\s\s\s\sassert\sexisting.read_bytes()\s==\sb"old\\n"
+346+\e\s\s\s\sassert\sstat.S_IMODE(existing.stat().st_mode)\s==\sbefore_mode
+347+
+348+\e\s\s\s\screated\s=\stmp_path\s/\s"created.txt"
+349+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+350+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(created,\sb"new\\n",\s0o644)
+351+\e\s\s\s\sassert\snot\screated.exists()
+352+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\stmp_path.iterdir())\s==\s["existing.txt"]
+353+
+354+
+355+ def test_oexcl_fallback_mode_failure_cleans_created_target(
+356+\e\s\s\s\stmp_path,\smonkeypatch
+357+ ) -> None:
+358+\e\s\s\s\smonkeypatch.setattr(pp,\s"_DIRFD_SUPPORTED",\sFalse)
+359+\e\s\s\s\sforbid_hardlink(monkeypatch)
+360+\e\s\s\s\sfail_mode_ops(monkeypatch)
+361+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+362+
+363+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+364+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+365+
+366+\e\s\s\s\sassert\snot\starget.exists()
+367+\e\s\s\s\sassert\slist(tmp_path.iterdir())\s==\s[]
+368+
+369+
+370+ def test_oexcl_fallback_success_with_explicit_mode(tmp_path, monkeypatch) -> None:
+371+\e\s\s\s\smonkeypatch.setattr(pp,\s"_DIRFD_SUPPORTED",\sFalse)
+372+\e\s\s\s\sforbid_hardlink(monkeypatch)
+373+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+374+\e\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o640)
+375+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"new\\n"
+376+\e\s\s\s\sif\sos.name\s!=\s"nt":
+377+\e\s\s\s\s\s\s\s\sassert\sstat.S_IMODE(target.stat().st_mode)\s==\s0o640
+378+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="sudah\sada"):
+379+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"other\\n",\s0o640)
+380+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"new\\n"
+381+
+382+
+383+ @pytest.mark.skipif(os.name == "nt", reason="Windows mengunci file O_EXCL terbuka")
+384+ def test_oexcl_fallback_does_not_delete_external_replacement(
+385+\e\s\s\s\stmp_path,\smonkeypatch
+386+ ) -> None:
+387+\e\s\s\s\smonkeypatch.setattr(pp,\s"_DIRFD_SUPPORTED",\sFalse)
+388+\e\s\s\s\sforbid_hardlink(monkeypatch)
+389+\e\s\s\s\starget\s=\stmp_path\s/\s"created.txt"
+390+
+391+\e\s\s\s\sdef\sfail_and_replace(_fd:\sint,\s_mode:\sint)\s->\sNone:
+392+\e\s\s\s\s\s\s\s\sos.unlink(target)
+393+\e\s\s\s\s\s\s\s\starget.write_bytes(b"external\\n")
+394+\e\s\s\s\s\s\s\s\sraise\sPermissionError("mode\sditolak")
+395+
+396+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sfail_and_replace)
+397+\e\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+398+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"ours\\n",\s0o644)
+399+
+400+\e\s\s\s\sassert\starget.read_bytes()\s==\sb"external\\n"
+401+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\stmp_path.iterdir())\s==\s["created.txt"]
+402+
+403+
+404+ def test_cleanup_created_target_skips_different_file(tmp_path) -> None:
+405+\e\s\s\s\sours\s=\stmp_path\s/\s"ours.txt"
+406+\e\s\s\s\sexternal\s=\stmp_path\s/\s"external.txt"
+407+\e\s\s\s\sfd\s=\sos.open(str(ours),\sos.O_WRONLY\s|\sos.O_CREAT\s|\sos.O_EXCL,\s0o600)
+408+\e\s\s\s\stry:
+409+\e\s\s\s\s\s\s\s\sexternal.write_bytes(b"external\\n")
+410+\e\s\s\s\s\s\s\s\spp._cleanup_created_target(fd,\sstr(external),\spath=external)
+411+\e\s\s\s\sfinally:
+412+\e\s\s\s\s\s\s\s\stry:
+413+\e\s\s\s\s\s\s\s\s\s\s\s\sos.close(fd)
+414+\e\s\s\s\s\s\s\s\sexcept\sOSError:
+415+\e\s\s\s\s\s\s\s\s\s\s\s\spass
+416+\e\s\s\s\sassert\sexternal.read_bytes()\s==\sb"external\\n"
+417+\e\s\s\s\sassert\sours.exists()
+418+
+419+
+420+ @pytest.mark.skipif(not pp._DIRFD_SUPPORTED, reason="dir_fd/O_NOFOLLOW tidak tersedia")
+421+ def test_dirfd_atomic_mode_failure_preserves_destination(tmp_path, monkeypatch) -> None:
+422+\e\s\s\s\sroot\s=\stmp_path\s/\s"root"
+423+\e\s\s\s\sroot.mkdir()
+424+\e\s\s\s\sexisting\s=\sroot\s/\s"existing.txt"
+425+\e\s\s\s\sexisting.write_bytes(b"old\\n")
+426+\e\s\s\s\sos.chmod(existing,\s0o644)
+427+\e\s\s\s\sfail_mode_ops(monkeypatch)
+428+
+429+\e\s\s\s\swith\spp._trusted_root_scope(root):
+430+\e\s\s\s\s\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+431+\e\s\s\s\s\s\s\s\s\s\s\s\spp._atomic_write_bytes(existing,\sb"new\\n",\s0o644)
+432+\e\s\s\s\s\s\s\s\swith\spytest.raises(pp.PatchApplyError,\smatch="mode"):
+433+\e\s\s\s\s\s\s\s\s\s\s\s\spp._atomic_create_bytes(root\s/\s"new.txt",\sb"new\\n",\s0o644)
+434+
+435+\e\s\s\s\sassert\sexisting.read_bytes()\s==\sb"old\\n"
+436+\e\s\s\s\sassert\sstat.S_IMODE(existing.stat().st_mode)\s==\s0o644
+437+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\sroot.iterdir())\s==\s["existing.txt"]
+438+
+439+
+440+ @pytest.mark.skipif(not pp._DIRFD_SUPPORTED, reason="dir_fd/O_NOFOLLOW tidak tersedia")
+441+ def test_dirfd_oexcl_fallback_mode_failure_cleans_target(
+442+\e\s\s\s\stmp_path,\smonkeypatch
+443+ ) -> None:
+444+\e\s\s\s\sroot\s=\stmp_path\s/\s"root"
+445+\e\s\s\s\sroot.mkdir()
+446+\e\s\s\s\sforbid_hardlink(monkeypatch)
+447+\e\s\s\s\sfail_mode_ops(monkeypatch)
+448+\e\s\s\s\starget\s=\sroot\s/\s"created.txt"
+449+
+450+\e\s\s\s\swith\s(
+451+\e\s\s\s\s\s\s\s\spp._trusted_root_scope(root),
+452+\e\s\s\s\s\s\s\s\spytest.raises(pp.PatchApplyError,\smatch="mode"),
+453+\e\s\s\s\s):
+454+\e\s\s\s\s\s\s\s\spp._atomic_create_bytes(target,\sb"new\\n",\s0o644)
+455+
+456+\e\s\s\s\sassert\snot\starget.exists()
+457+\e\s\s\s\sassert\slist(root.iterdir())\s==\s[]
+458+
+459+
+460+ @pytest.mark.skipif(os.name != "posix", reason="mode bit POSIX tidak tersedia")
+461+ @pytest.mark.parametrize("dirfd", [False, True])
+462+ def test_explicit_mode_restored_posix_all_paths(
+463+\e\s\s\s\stmp_path,\smonkeypatch,\sdirfd:\sbool
+464+ ) -> None:
+465+\e\s\s\s\sif\sdirfd\sand\snot\spp._DIRFD_SUPPORTED:
+466+\e\s\s\s\s\s\s\s\spytest.skip("dir_fd/O_NOFOLLOW\stidak\stersedia")
+467+\e\s\s\s\smonkeypatch.setattr(pp,\s"_DIRFD_SUPPORTED",\sdirfd)
+468+\e\s\s\s\sroot\s=\stmp_path\s/\s"root"
+469+\e\s\s\s\sroot.mkdir()
+470+\e\s\s\s\sold_umask\s=\sos.umask(0o077)
+471+\e\s\s\s\stry:
+472+\e\s\s\s\s\s\s\s\swith\spp._trusted_root_scope(root):
+473+\e\s\s\s\s\s\s\s\s\s\s\s\sexisting\s=\sroot\s/\s"existing.txt"
+474+\e\s\s\s\s\s\s\s\s\s\s\s\sexisting.write_bytes(b"old\\n")
+475+\e\s\s\s\s\s\s\s\s\s\s\s\sos.chmod(existing,\s0o640)
+476+\e\s\s\s\s\s\s\s\s\s\s\s\spp._atomic_write_bytes(existing,\sb"new\\n",\s0o644)
+477+\e\s\s\s\s\s\s\s\s\s\s\s\screated\s=\sroot\s/\s"created.txt"
+478+\e\s\s\s\s\s\s\s\s\s\s\s\spp._atomic_create_bytes(created,\sb"data\\n",\s0o640)
+479+\e\s\s\s\sfinally:
+480+\e\s\s\s\s\s\s\s\sos.umask(old_umask)
+481+\e\s\s\s\sassert\sexisting.read_bytes()\s==\sb"new\\n"
+482+\e\s\s\s\sassert\sstat.S_IMODE(existing.stat().st_mode)\s==\s0o644
+483+\e\s\s\s\sassert\screated.read_bytes()\s==\sb"data\\n"
+484+\e\s\s\s\sassert\sstat.S_IMODE(created.stat().st_mode)\s==\s0o640
+485+
+486+
+487+ # ---------------------------------------------------------------------------
+488+ # Ekstraksi ZIP: tidak ada chmod tambahan yang rapuh
+489+ # ---------------------------------------------------------------------------
+490+
+491+
+492+ def test_extract_zip_entry_does_not_call_chmod(tmp_path, monkeypatch) -> None:
+493+\e\s\s\s\sclass\sFakeArchive:
+494+\e\s\s\s\s\s\s\s\sdef\sopen(self,\sinfo,\smode="r"):
+495+\e\s\s\s\s\s\s\s\s\s\s\s\sassert\smode\s==\s"r"
+496+\e\s\s\s\s\s\s\s\s\s\s\s\sreturn\sio.BytesIO(b"payload\\n")
+497+
+498+\e\s\s\s\sdef\sforbidden(*_args,\s**_kwargs):
+499+\e\s\s\s\s\s\s\s\sraise\sAssertionError("chmod/fchmod\stidak\sboleh\sdipanggil\ssaat\sekstraksi")
+500+
+501+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"fchmod",\sforbidden,\sraising=False)
+502+\e\s\s\s\smonkeypatch.setattr(pp.os,\s"chmod",\sforbidden)
+503+\e\s\s\s\sdestination\s=\stmp_path\s/\s"out"\s/\s"entry.bin"
+504+\e\s\s\s\swritten\s=\spp._extract_zip_entry(
+505+\e\s\s\s\s\s\s\s\sFakeArchive(),
+506+\e\s\s\s\s\s\s\s\szipfile.ZipInfo("entry.bin"),
+507+\e\s\s\s\s\s\s\s\sdestination,
+508+\e\s\s\s\s\s\s\s\smax_bytes=100,
+509+\e\s\s\s\s\s\s\s\sstreamed_total=[0],
+510+\e\s\s\s\s\s\s\s\stotal_limit=1000,
+511+\e\s\s\s\s)
+512+\e\s\s\s\sassert\swritten\s==\slen(b"payload\\n")
+513+\e\s\s\s\sassert\sdestination.read_bytes()\s==\sb"payload\\n"
+514+\e\s\s\s\sassert\ssorted(path.name\sfor\spath\sin\sdestination.parent.iterdir())\s==\s["entry.bin"]

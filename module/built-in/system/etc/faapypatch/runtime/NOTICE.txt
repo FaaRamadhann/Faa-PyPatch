@@ -1,0 +1,22 @@
+Faa PyPatch - bundled Python runtime
+===================================
+
+The following runtime is bundled inside this Magisk / KernelSU / APatch
+module variant (Built-in):
+
+  Python 3.14.7 (CPython)
+  Architecture: arm64-v8a (AArch64)
+  Source      : FaaRamadhann/Magisk-Python (id: faapython), version 3.14.7
+  Module path : /system/lib64/faapypatch
+  Interpreter : /system/bin/faapypatch-python3.14
+  License     : PSF License Agreement
+                /system/lib64/faapypatch/lib/python3.14/LICENSE.txt
+
+The packaging metadata, wrapper scripts, and module integration come from
+Faa Magisk Python, which is MIT licensed. See LICENSE-Magisk-Python.txt in
+this directory.
+
+Faa PyPatch does not modify the CPython interpreter or its standard library.
+The bundled runtime is private to this module and does not install
+/system/bin/python3 or any global Python files. The Single variant ships no
+runtime and uses an external Python module (Faa Magisk Python or Faa Python3).

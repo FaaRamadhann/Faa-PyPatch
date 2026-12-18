@@ -1,0 +1,74 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+65+ __version__ = "1.0.1"
+66- __version__ = "1.0.0"
+2841-     if args.custpatch is not None:
+2842-         return cmd_custom_patch(args)
+2843-     if not getattr(args, "func", None):
+2844-         ap.print_help()
+2845-         return 1
+2847+         if args.custpatch is not None:
+2847+             return cmd_custom_patch(args)
+2847+         if not getattr(args, "func", None):
+2847+             ap.print_help()
+2847+             return 1
+
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+243+
+243+ def test_custpatch_errors_are_reported_without_traceback(tmp_path: Path) -> None:
+243+     source = tmp_path / "source.c"
+243+     source.write_bytes(b"one\ntwo\n")
+243+
+243+     missing = run_cli(
+243+         "--custpatch", str(tmp_path / "missing.c"), "1", "1",
+243+         str(tmp_path / "missing.pypatch"), cwd=tmp_path,
+243+     )
+243+     assert missing.returncode == 1
+243+     assert "tidak bisa membaca target" in missing.stderr.lower()
+243+     assert "Traceback" not in missing.stderr
+243+
+243+     invalid_range = run_cli(
+243+         "--custpatch", str(source), "0", "1",
+243+         str(tmp_path / "range.pypatch"), cwd=tmp_path,
+243+     )
+243+     assert invalid_range.returncode == 2
+243+     assert "Rentang baris" in invalid_range.stderr
+243+     assert "Traceback" not in invalid_range.stderr
+243+
+243+     existing = tmp_path / "existing.pypatch"
+243+     existing.write_bytes(b"keep")
+243+     collision = run_cli(
+243+         "--custpatch", str(source), "1", "1", str(existing), cwd=tmp_path,
+243+     )
+243+     assert collision.returncode == 1
+243+     assert "Output sudah ada" in collision.stderr
+243+     assert "Traceback" not in collision.stderr
+243+     assert existing.read_bytes() == b"keep"
+243+
+243+     same = run_cli(
+243+         "--custpatch", str(source), "1", "1", str(source), cwd=tmp_path,
+243+     )
+243+     assert same.returncode == 2
+243+     assert "Source dan output" in same.stderr
+243+     assert "Traceback" not in same.stderr
+243+     assert source.read_bytes() == b"one\ntwo\n"
+243+
+243+
+243+ def test_main_debug_preserves_generic_exception_traceback(tmp_path: Path, monkeypatch, capsys) -> None:
+243+     target = tmp_path / "source.c"
+243+     target.write_bytes(b"one\n")
+243+     output = tmp_path / "output.pypatch"
+243+     monkeypatch.chdir(tmp_path)
+243+     monkeypatch.setenv("PYPATCH_DEBUG", "1")
+243+     monkeypatch.setattr(pp, "_emit_text", lambda _text: (_ for _ in ()).throw(RuntimeError("boom")))
+243+     with pytest.raises(RuntimeError, match="boom"):
+243+         pp.main(["--custpatch", str(target), "1", "1", str(output), "--stdout"])
+243+
+
+--- tests/test_cli.py
++++ tests/test_cli.py
+25+     assert f"pypatch {pp.__version__}" in version.stdout
+26-     assert "pypatch 1.0.0" in version.stdout
+

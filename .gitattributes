@@ -1,0 +1,34 @@
+# Normalisasi teks ke LF; script Android wajib LF.
+* text=auto eol=lf
+
+# Batch file Windows wajib CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Script, dokumentasi, dan konfigurasi teks memakai LF.
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.prop text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.txt text eol=lf
+module/common/META-INF/com/google/android/update-binary text eol=lf
+module/common/META-INF/com/google/android/updater-script text eol=lf
+module/**/variant text eol=lf
+module/common/customize.sh text eol=lf
+module/common/system/bin/pypatch text eol=lf
+
+# Binary/vendored runtime tidak boleh dinormalisasi line ending-nya.
+*.so binary
+*.so.* binary
+*.whl binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+module/built-in/system/bin/faapypatch-python3.14 binary

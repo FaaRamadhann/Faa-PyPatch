@@ -1,0 +1,38 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+1760+             size_raw = item.get("size")
+1760+             if size_raw is None:
+1760+                 if not legacy:
+1760+                     raise _manifest_error(f"ukuran hilang untuk {rel}")
+1760+             elif (
+1760+                 isinstance(size_raw, bool)
+1760+                 or not isinstance(size_raw, int)
+1760+                 or size_raw < 0
+1760+             ):
+1760+                 raise _manifest_error(f"ukuran tidak valid untuk {rel}")
+1760+             elif size_raw != len(data):
+1760+                 raise _manifest_error(f"ukuran tidak cocok untuk {rel}")
+1760+
+
+--- tests/test_second_pass.py
++++ tests/test_second_pass.py
+413+ def test_manifest_pre_apply_size_mismatch_rejected(tmp_path) -> None:
+413+     root = tmp_path / "root"
+413+     root.mkdir()
+413+     (root / "a.txt").write_bytes(b"before\n")
+413+     backup, _plan = prepared_backup(
+413+         root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n"
+413+     )
+413+     try:
+413+         manifest = read_manifest(backup)
+413+         manifest["files"][0]["size"] += 1
+413+         write_manifest(backup, manifest)
+413+         with pytest.raises(pp.BackupError, match="ukuran tidak cocok"):
+413+             pp.undo_backup(backup)
+413+         assert (root / "a.txt").read_bytes() == b"after\n"
+413+     finally:
+413+         shutil.rmtree(backup, ignore_errors=True)
+413+
+413+
+

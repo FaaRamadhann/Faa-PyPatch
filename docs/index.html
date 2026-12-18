@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faa PyPatch — Modul Magisk PyPatch CLI untuk Android</title>
+  <meta name="description" content="Faa PyPatch: modul Magisk/KernelSU/APatch untuk menjalankan PyPatch CLI 2.0.2 di Android. Varian Built-in dengan Python 3.14.7 arm64 dan varian Single tanpa runtime, plus file standalone.">
+  <meta name="theme-color" content="#060b1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Faa PyPatch — Modul Magisk PyPatch CLI untuk Android">
+  <meta property="og:description" content="Modul Magisk/KernelSU/APatch dalam dua varian: Built-in dengan CPython 3.14.7 arm64 dibundel, atau Single dengan Python 3.10+ eksternal. Tersedia juga standalone_file/pypatch.py.">
+  <link rel="canonical" href="https://faaramadhann.github.io/Faa-PyPatch/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081126'/%3E%3Cpath d='M18 22l10 10-10 10' fill='none' stroke='%2377adff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M34 42h12' stroke='%238fe3ff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Lewati ke konten</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Buka daftar isi">☰</button>
+      <a class="brand" href="#ringkasan" aria-label="Faa PyPatch">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>Faa <strong>PyPatch</strong></span>
+      </a>
+      <nav class="header-nav" aria-label="Navigasi utama">
+        <a class="lang-link is-active" href="index.html" hreflang="id" lang="id" aria-current="page">ID</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a class="lang-link" href="en/index.html" hreflang="en" lang="en">EN</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">Github</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a class="download-link" href="#unduh">Unduh</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="sidebar" id="sidebar" aria-label="Daftar isi">
+      <p class="sidebar-title">Daftar Isi</p>
+      <nav class="toc-nav">
+        <a class="toc-link is-active" href="#ringkasan">Ringkasan</a>
+        <a class="toc-link" href="#unduh">Unduh</a>
+        <a class="toc-link" href="#instalasi">Instalasi</a>
+        <a class="toc-link" href="#penggunaan">Penggunaan</a>
+        <a class="toc-link" href="#format-v2">Format Patch v2</a>
+        <a class="toc-link" href="#format-v1">Format Patch v1</a>
+        <a class="toc-link" href="#payload-tab">Payload &amp; TAB</a>
+        <a class="toc-link" href="#generator">Generator --custpatch</a>
+        <a class="toc-link" href="#backup">Backup Portabel</a>
+        <a class="toc-link" href="#undo">Undo</a>
+        <a class="toc-link" href="#export-import">Export &amp; Import</a>
+        <a class="toc-link" href="#reverse-info">Reverse &amp; Info</a>
+        <a class="toc-link" href="#menu">Menu Interaktif</a>
+        <a class="toc-link" href="#keamanan">Keamanan</a>
+        <a class="toc-link" href="#perubahan">Perubahan Perilaku</a>
+        <a class="toc-link" href="#keterbatasan">Keterbatasan</a>
+        <a class="toc-link" href="#build">Build &amp; Verifikasi</a>
+        <a class="toc-link" href="#lisensi">Lisensi</a>
+      </nav>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Tutup daftar isi" aria-hidden="true"></button>
+
+    <main class="content" id="main">
+      <section class="section hero" id="ringkasan">
+        <p class="eyebrow">Magisk · KernelSU · APatch</p>
+        <h1>PyPatch CLI di Android, <span>tanpa ribet runtime.</span></h1>
+        <p class="lede">
+          <strong>Faa PyPatch</strong> membungkus PyPatch CLI 2.0.2 menjadi modul
+          systemless dengan dua pilihan: <strong>Built-in</strong> yang membawa
+          CPython 3.14.7 arm64 privat beserta standard library, atau
+          <strong>Single</strong> yang memakai Python 3.10+ dari modul luar.
+          Tidak ada patching otomatis, tidak ada service boot, dan tidak menimpa
+          utilitas bawaan ROM.
+        </p>
+        <ul class="pills">
+          <li>Modul v1.0.0</li>
+          <li>PyPatch CLI 2.0.2</li>
+          <li>versionCode 100</li>
+          <li>MIT © 2026 Faa Ramadhan</li>
+          <li>Standalone file tersedia</li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary" href="#unduh">Unduh modul</a>
+          <a class="btn" href="#instalasi">Cara instalasi</a>
+          <a class="btn" href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
+        </div>
+      </section>
+
+      <section class="section" id="unduh">
+        <h2>Unduh</h2>
+        <p>
+          Pilih <strong>satu</strong> ZIP sesuai kebutuhan. Setiap rilis
+          menyertakan checksum SHA-256 di halaman rilis dan
+          <code>dist/SHA256SUMS.txt</code> pada hasil build lokal.
+        </p>
+        <div class="cards">
+          <div class="card">
+            <h3>Built-in</h3>
+            <p class="meta">faa-pypatch_1.0.0_built-in.zip · arm64-v8a · ±11 MiB</p>
+            <p>
+              Membundel CPython 3.14.7 arm64 dan standard library secara privat
+              di <code>/system/lib64/faapypatch</code>. Tidak butuh modul Python
+              lain dan tidak memasang <code>/system/bin/python3</code>.
+            </p>
+            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_built-in.zip">Unduh Built-in</a></p>
+          </div>
+          <div class="card">
+            <h3>Single</h3>
+            <p class="meta">faa-pypatch_1.0.0_single.zip · ±50 KiB</p>
+            <p>
+              Tanpa runtime. Memakai Python 3.10+ dari <strong>Faa Magisk
+              Python</strong> (<code>faapython</code>) atau <strong>Faa
+              Python3</strong> (<code>faapythn</code>) — pasang salah satu saja.
+            </p>
+            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_single.zip">Unduh Single</a></p>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Hanya butuh file CLI?</strong> Ambil
+          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
+          (<a href="https://raw.githubusercontent.com/FaaRamadhann/Faa-PyPatch/main/standalone_file/pypatch.py" target="_blank" rel="noopener">raw</a>).
+          File ini identik dengan <code>pypatch.py</code> dan hanya membutuhkan
+          Python 3.10+ standard library.
+        </div>
+        <p class="small">
+          Semua rilis:
+          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/releases" target="_blank" rel="noopener">github.com/FaaRamadhann/Faa-PyPatch/releases</a>.
+          Build sendiri: <code>python build/build.py</code> → dua ZIP di <code>dist/</code>.
+        </p>
+      </section>
+
+      <section class="section" id="instalasi">
+        <h2>Instalasi</h2>
+        <ol>
+          <li>Pasang <strong>satu</strong> ZIP lewat aplikasi Magisk, KernelSU, atau APatch.</li>
+          <li>Untuk varian Single, pastikan salah satu modul Python luar sudah terpasang: Faa Magisk Python (<code>faapython</code>) <em>atau</em> Faa Python3 (<code>faapythn</code>), jangan keduanya.</li>
+          <li>Reboot bila diminta installer.</li>
+          <li>Buka terminal (root atau <code>adb shell</code>) lalu jalankan <code>pypatch --version</code> dan <code>pypatch --help</code>.</li>
+        </ol>
+        <h3>Perilaku modul</h3>
+        <ul>
+          <li>Semua file hanya berada di dalam mount systemless <code>$MODPATH/system</code>.</li>
+          <li><code>customize.sh</code> mengatur izin executable, konteks SELinux bila tersedia, dan memeriksa runtime/CLI saat instalasi.</li>
+          <li>Launcher <code>/system/bin/pypatch</code> menurunkan prefix dari lokasi dirinya sendiri, sehingga bekerja dari <code>/system/bin</code> maupun <code>$MODPATH/system/bin</code>, dan aman untuk path berspasi.</li>
+          <li>Tidak ada <code>service.sh</code>, <code>post-fs-data.sh</code>, cron, atau patching otomatis saat boot.</li>
+          <li>Uninstall bersih: hapus modul lewat manajer. Installer/launcher tidak menulis di luar kepemilikan modul; CLI hanya menulis file proyek/backup yang kamu tentukan.</li>
+        </ul>
+        <h3>Perbandingan varian</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Aspek</th><th>Built-in</th><th>Single</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Python</td><td>CPython 3.14.7 arm64 + standard library, privat</td><td>Tidak dibundel</td></tr>
+              <tr><td>Lokasi runtime</td><td><code>/system/lib64/faapypatch</code><br><code>/system/bin/faapypatch-python3.14</code></td><td>Tidak ada</td></tr>
+              <tr><td>Sumber interpreter</td><td>Bundled, tanpa fallback ke Python sistem</td><td><code>python3</code>/<code>python</code> eksternal, wajib Python 3.10+ dan standard library lengkap</td></tr>
+              <tr><td>Kebutuhan luar</td><td>Tidak ada</td><td>Faa Magisk Python atau Faa Python3 (pilih satu)</td></tr>
+              <tr><td>Arsitektur</td><td>arm64-v8a / linker64 Android</td><td>Mengikuti Python eksternal</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="penggunaan">
+        <h2>Penggunaan</h2>
+        <p>
+          Semua perintah CLI PyPatch dipertahankan. Di modul, jalankan dengan
+          <code>pypatch</code>; untuk file standalone gunakan
+          <code>python3 standalone_file/pypatch.py</code>.
+        </p>
+<pre><code>pypatch preview  PATCH
+pypatch check    PATCH [-d DIR]
+pypatch apply    PATCH [-d DIR] [--dry-run] [--no-backup]
+                 [--stop-on-error] [--backup-dir DIR] [-i]
+pypatch undo     [BACKUP|ID|latest] [--dry-run] [--force]
+                 [--cleanup] [--target DIR] [--backup-dir DIR]
+pypatch backup   [list|info|verify|remove|export|import|undo]
+pypatch backup                          # menu interaktif di TTY
+pypatch backup list
+pypatch backup info &lt;id&gt; [--json]
+pypatch backup verify &lt;id&gt;
+pypatch backup remove &lt;id|latest|--all&gt; [--yes]
+pypatch backup export &lt;id&gt; &lt;output.zip&gt; [--force]
+pypatch backup import &lt;arsip.zip&gt;
+pypatch backup undo [&lt;id|latest&gt;] [--dry-run] [--force]
+pypatch reverse  INPUT [OUTPUT] [--force] [--stdout]
+pypatch info     PATCH [--json]
+pypatch convert  PATCH [-d DIR] [--to unified]
+pypatch json     PATCH
+pypatch --custpatch TARGET START END OUTPUT
+                 [--version 1|2] [--patch-version 1|2]
+                 [--context N] [--force] [--stdout]
+pypatch --version</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Kode keluar</th><th>Arti</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>0</code></td><td>Sukses</td></tr>
+              <tr><td><code>1</code></td><td>Kegagalan operasional (target hilang, patch tidak cocok, backup rusak)</td></tr>
+              <tr><td><code>2</code></td><td>Kesalahan sintaks patch atau argumen CLI</td></tr>
+              <tr><td><code>130</code></td><td>Dibatalkan dengan Ctrl+C</td></tr>
+              <tr><td><code>127</code></td><td>Launcher modul gagal menemukan/memvalidasi runtime (bukan kode CLI)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Contoh alur aman</h3>
+<pre><code>pypatch preview patch.pypatch
+pypatch check patch.pypatch -d /sdcard/proyek
+pypatch apply patch.pypatch -d /sdcard/proyek
+pypatch undo latest -d /sdcard/proyek --dry-run
+pypatch undo latest -d /sdcard/proyek</code></pre>
+      </section>
+
+      <section class="section" id="format-v2">
+        <h2>Format Patch v2</h2>
+<pre><code># pypatch v2
+--- path/relatif.c
++++ path/relatif.c
+[replace 2]
+- baris lama
++ baris baru
+[insert-after 4]
++ baris tambahan setelah baris 4
+[insert-before 1]
++ baris di awal file
+[delete 6]
+- baris yang dihapus</code></pre>
+        <ul>
+          <li>Header wajib <code># pypatch v2</code> di baris pertama; header asing atau versi lain ditolak.</li>
+          <li><code>[replace N]</code> mengganti <code>N..N+k-1</code> dengan baris <code>+</code>; minimal satu <code>-</code> wajib, <code>+</code> boleh kosong.</li>
+          <li><code>[insert-after N]</code> menyisipkan setelah baris <code>N</code> (<code>N=0</code> berarti awal file); <code>[insert-before N]</code> menyisipkan sebelum baris <code>N</code>.</li>
+          <li><code>[delete N]</code> menghapus satu baris <code>N</code> dengan satu baris <code>-</code> yang cocok.</li>
+          <li>Nomor baris mengacu ke file asli (statis); teks <code>-</code> diverifikasi persis dan seluruh apply bersifat all-or-nothing.</li>
+          <li><code>new file</code> dan <code>delete file</code> didukung; blok ganda, marker ganda, rename (<code>---</code> != <code>+++</code>), dan path tidak aman ditolak.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="format-v1">
+        <h2>Format Patch v1 (kompatibel)</h2>
+<pre><code># pypatch v1
+--- path/relatif.txt
++++ path/relatif.txt
+2- baris lama
+2+ baris baru
+3+ baris tambahan
+0+ baris di awal file</code></pre>
+        <ul>
+          <li><code>N- teks</code> menghapus baris <code>N</code>; <code>N--</code> menghapus baris kosong.</li>
+          <li><code>N+ teks</code> menyisipkan setelah baris <code>N</code>; <code>N+</code> menyisipkan baris kosong.</li>
+          <li><code>N+</code> valid untuk <code>0..jumlah_baris</code>; urutan operasi pada nomor sama dipertahankan.</li>
+          <li><code>new file</code> / <code>delete file</code> menandai blok file baru/terhapus; <code>delete file</code> tanpa operasi menghapus file apa pun isinya.</li>
+          <li>Patch v1 lama tetap diterima dengan semantik yang sama.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="payload-tab">
+        <h2>Payload, Whitespace, dan TAB</h2>
+        <ul>
+          <li>Teks operasi dipertahankan byte-per-byte: spasi awal/akhir, TAB, baris kosong, encoding UTF-8 / UTF-8 BOM / UTF-16 BOM, newline LF/CRLF, dan ada/tidaknya newline akhir.</li>
+          <li>TAB native dapat ditulis langsung setelah penanda: v1 <code>N-&lt;TAB&gt;teks</code> / <code>N+&lt;TAB&gt;teks</code>; v2 <code>-&lt;TAB&gt;teks</code> / <code>+&lt;TAB&gt;teks</code>.</li>
+          <li>Escape TAB: <code>\T</code>, <code>\T1</code>, <code>\T2</code>, <code>\T3</code>, <code>\T{n}</code>; total TAB hasil escape dibatasi 256 per baris payload.</li>
+          <li>Escape umum <code>\e</code>: <code>\e\t</code> (TAB), <code>\e\s</code> (spasi), <code>\e\\</code> (backslash). Satu spasi pemisah sebelum escape boleh dan bukan bagian payload.</li>
+          <li>Payload yang dimulai <code>\e</code>/<code>\T</code> selalu ditafsirkan sebagai escape; untuk teks literal diawali backslash gunakan <code>\e\\...</code>.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="generator">
+        <h2>Generator <code>--custpatch</code></h2>
+<pre><code>pypatch --custpatch drivers/example.c 100 120 contoh.pypatch
+pypatch -cp drivers/example.c 100 120 contoh_v2.pypatch --version 2
+pypatch -cp drivers/example.c 100 120 contoh.pypatch --context 3</code></pre>
+        <ul>
+          <li><code>TARGET START END OUTPUT</code> memakai nomor baris nyata file target.</li>
+          <li><code>--version 1|2</code> memilih format keluaran (default 1); <code>--patch-version</code> adalah alias; nilai lain ditolak tanpa menulis output.</li>
+          <li><code>--context N</code> menambahkan baris konteks sebagai komentar <code># KEEP CONTEXT ...</code>.</li>
+          <li>Generator memilih encoding TAB/escape tidak ambigu sehingga whitespace/TAB dipertahankan dan hasilnya lolos <code>preview</code>, <code>check</code>, dan <code>apply --dry-run</code>.</li>
+          <li><code>--force</code> menimpa output yang ada; <code>--stdout</code> mengirim hasil ke stdout.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="backup">
+        <h2>Backup Portabel</h2>
+<pre><code>.pypatch-backup/
+  backup_001/
+    manifest.json
+    original_files/
+      path/relatif/file.txt</code></pre>
+        <ul>
+          <li>Setiap <code>apply</code> (kecuali <code>--no-backup</code>) membuat ID unik <code>backup_NNN</code> yang tidak pernah ditimpa; lokasi default <code>.pypatch-backup</code> di direktori kerja, dapat diubah lewat <code>--backup-dir</code> atau <code>PYPATCH_BACKUP_DIR</code>.</li>
+          <li>Manifest mencatat format, versi, ID, waktu, patch, target, daftar file, SHA-256, ukuran, mode, state pasca-patch, dan bagian undo.</li>
+          <li>Backup dibuat hanya setelah semua validasi lolos; apply gagal tidak meninggalkan backup atau perubahan.</li>
+          <li><code>backup list</code>, <code>backup info &lt;id&gt; [--json]</code>, <code>backup verify &lt;id&gt;</code>, dan <code>backup remove</code> (dengan konfirmasi atau <code>--yes</code>) tersedia; path traversal/absolut/symlink/escape ditolak.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="undo">
+        <h2>Undo</h2>
+<pre><code>pypatch undo                       # backup terbaru
+pypatch undo backup_001
+pypatch undo backup_001 --dry-run
+pypatch undo backup_001 --force</code></pre>
+        <ul>
+          <li>Undo memverifikasi manifest dan SHA-256/ukuran data asli sebelum menulis; backup tidak dihapus otomatis kecuali <code>--cleanup</code>.</li>
+          <li>Perubahan file setelah apply dianggap konflik dan memblokir undo; <code>--force</code> menimpa secara eksplisit.</li>
+          <li><code>--dry-run</code> menampilkan file yang akan dipulihkan, konflik, dan data backup hilang/rusak tanpa mengubah apa pun.</li>
+          <li>File yang dibuat patch dihapus; file yang dihapus patch dipulihkan bila data aslinya tersedia. <code>--target DIR</code> mengikat undo ke target eksplisit.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="export-import">
+        <h2>Export &amp; Import Backup</h2>
+<pre><code>pypatch backup export backup_001 arsip.zip
+pypatch backup import arsip.zip</code></pre>
+        <ul>
+          <li>Export membuat ZIP portabel berisi <code>manifest.json</code> dan <code>original_files/...</code> dengan SHA-256 dan ukuran terverifikasi; output ada ditolak kecuali <code>--force</code>.</li>
+          <li>Import memvalidasi seluruh entri sebelum menulis: traversal, path absolut/drive letter, backslash tidak aman, symlink, manifest ganda/hilang, checksum/ukuran tidak cocok ditolak.</li>
+          <li>Import atomik dan tidak menimpa backup yang ada; backup hasil impor mendapat ID baru.</li>
+          <li>Batas sumber daya: 10.000 entri, manifest 16 MiB, file 64 MiB, total dekompresi 256 MiB, arsip di disk 256 MiB.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="reverse-info">
+        <h2>Reverse &amp; Info</h2>
+<pre><code>pypatch reverse asli.pypatch balik.pypatch
+pypatch reverse asli.pypatch --stdout
+pypatch info asli.pypatch
+pypatch info asli.pypatch --json</code></pre>
+        <ul>
+          <li><code>reverse</code> mendukung v1/v2: operasi <code>-</code>/<code>+</code> ditukar, insert-after/insert-before menjadi delete dan sebaliknya, <code>delete file</code> menjadi <code>new file</code> bila isi asli tersedia; kasus ambigu ditolak.</li>
+          <li>Output reverse wajib lolos <code>preview</code>, <code>check</code>, dan <code>apply --dry-run</code>.</li>
+          <li><code>info</code> melaporkan versi format, status sintaks, jumlah file/operasi, file dibuat/dihapus/dimodifikasi, penggunaan TAB, dan karakteristik whitespace; <code>--json</code> stabil untuk CI.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="menu">
+        <h2>Menu Interaktif</h2>
+        <p>
+          <code>pypatch backup</code> tanpa subperintah membuka menu interaktif di
+          TTY: list, inspect/info, verify, undo, export, import, remove satu
+          backup, remove semua backup, dan keluar. Di non-TTY (pipe/CI), perintah
+          tidak menggantung dan mencetak panduan subperintah backup yang setara.
+        </p>
+      </section>
+
+      <section class="section" id="keamanan">
+        <h2>Jaminan Keamanan dan Integritas</h2>
+        <ul>
+          <li><strong>Path aman:</strong> path absolut, traversal <code>..</code>, UNC, drive letter, alternate data stream <code>:</code>, nama perangkat Windows, komponen berakhiran spasi/titik, dan symlink ditolak; target selalu di dalam <code>-d</code>.</li>
+          <li><strong>All-or-nothing:</strong> semua blok divalidasi dan direncanakan sebelum satu file pun diubah.</li>
+          <li><strong>Penulisan atomik:</strong> file sementara di direktori yang sama lalu <code>os.replace</code>; file baru memakai <code>O_EXCL</code>/hard-link atomik; mode diterapkan lewat descriptor (<code>os.fchmod()</code>) dan kegagalan mode tidak diabaikan; fallback pembersihan hanya menghapus file yang masih identik.</li>
+          <li><strong>Deteksi perubahan bersamaan:</strong> path divalidasi ulang dan isi dibandingkan snapshot sebelum commit; perubahan eksternal membatalkan transaksi.</li>
+          <li><strong>Rollback:</strong> kegagalan commit memulihkan seluruh perubahan, mode asli, dan target eksternal tidak ditimpa; kegagalan dilaporkan sebagai <code>rollback TIDAK lengkap</code> dan backup dipertahankan.</li>
+          <li><strong>TOCTOU POSIX:</strong> penelusuran parent descriptor-relative dengan <code>dir_fd</code> + <code>O_DIRECTORY | O_NOFOLLOW</code>; fallback non-dirfd (termasuk Windows) tetap memvalidasi path/lstat tetapi tidak menutup penuh race ancestor.</li>
+          <li><strong>Batas kepercayaan backup &amp; konflik undo:</strong> backup adalah input tepercaya; target manifest wajib sama dengan direktori kerja atau <code>--target</code>; perubahan pasca-patch memblokir undo kecuali <code>--force</code>.</li>
+          <li><strong>Preservasi byte:</strong> encoding, newline per baris, newline akhir, dan mode POSIX dipertahankan; file biner ditolak.</li>
+          <li><strong>Keamanan modul:</strong> runtime bundled divalidasi tanpa fallback diam-diam; varian Single memvalidasi interpreter eksternal; <code>customize.sh</code> hanya menyentuh <code>$MODPATH</code>; tanpa service boot.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="perubahan">
+        <h2>Perubahan Perilaku (Breaking)</h2>
+        <ul>
+          <li>Header wajib <code># pypatch v1</code> atau <code># pypatch v2</code>; header lain ditolak.</li>
+          <li>Backup default memakai <code>.pypatch-backup/backup_NNN/</code> dengan <code>manifest.json</code> + <code>original_files/</code>; manifest lama format v3 tetap kompatibel.</li>
+          <li><code>undo</code> tanpa argumen berarti <code>latest</code>; backup tidak dihapus otomatis setelah undo.</li>
+          <li><code>apply</code> mencetak <code>Backup:</code>, <code>ID:</code>, dan <code>Undo:</code>.</li>
+          <li>Input tidak aman yang dulu diam-diam diterima (traversal, delete duplikat, <code>0+</code> diabaikan, menimpa file baru, rename) tetap ditolak.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="keterbatasan">
+        <h2>Keterbatasan yang Diketahui</h2>
+        <ul>
+          <li>File biner bukan target patch teks.</li>
+          <li>Reverse tidak dapat memulihkan isi <code>delete file</code> tanpa baris asli (<code>-</code>); kasus tersebut ditolak.</li>
+          <li>Metadata newline-akhir-file tidak disimpan untuk operasi yang tidak menyentuh baris terakhir; reverse perubahan newline akhir bisa perlu penyesuaian manual.</li>
+          <li>Platform tanpa <code>dir_fd</code>/<code>O_NOFOLLOW</code> (termasuk Windows) tidak menutup penuh TOCTOU ancestor; validasi path/lstat tetap dilakukan.</li>
+          <li>Windows/filesystem tanpa mode bit POSIX penuh hanya mendukung semantik mode platform, bukan pemulihan izin POSIX eksak.</li>
+          <li><code>convert</code> zero-context tidak menyimpan newline akhir / jumlah baris aktual untuk <code>delete file</code> tanpa operasi; gunakan <code>-d</code>.</li>
+          <li>Varian Built-in hanya arm64-v8a dengan linker Android standar.</li>
+          <li>Build, struktur ZIP, dan test otomatis dijalankan di host Windows + Git Bash; flash nyata dan eksekusi runtime arm64 pada perangkat Android belum diuji di lingkungan ini.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="build">
+        <h2>Build &amp; Verifikasi</h2>
+<pre><code>python build/build.py                 # build kedua varian ke dist/
+python build/build.py --check         # validasi tanpa menulis ZIP
+python build/build.py --variant built-in --output-dir dist
+python build/build.py --variant single --output-dir dist
+python -m pytest -q
+python -m ruff check build tests</code></pre>
+        <p>
+          Build memvalidasi metadata <code>module.prop</code>, kesesuaian versi
+          CLI dan <code>cliVersion</code>, nama artifact, line ending LF,
+          permission executable dalam ZIP, file terlarang/cache, integritas
+          ZIP, serta ELF AArch64 + linker <code>/system/bin/linker64</code> +
+          versi Python pada runtime Built-in. Output deterministik dan
+          <code>dist/SHA256SUMS.txt</code> mencatat SHA-256 tiap artifact.
+        </p>
+        <p>
+          Struktur source: <code>build/config/</code>, <code>module/common/</code>,
+          <code>module/built-in/</code>, <code>module/single/</code>,
+          <code>standalone_file/pypatch.py</code>, <code>pypatch.py</code>,
+          <code>docs/</code>, <code>tests/</code>, dan <code>patches/</code>.
+          Versi modul mengikuti <code>MAJOR.MINOR.PATCH</code>; pembaruan normal
+          menaikkan PATCH dan <code>versionCode</code> wajib naik.
+        </p>
+      </section>
+
+      <section class="section" id="lisensi">
+        <h2>Lisensi &amp; Kredit</h2>
+        <ul>
+          <li>Kode modul, build system, dokumentasi, dan PyPatch CLI: <strong>MIT License</strong>, Copyright (c) 2026 Faa Ramadhan. Lihat <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>.</li>
+          <li>Runtime Built-in: CPython 3.14.7 di bawah PSF License Agreement (salinan di dalam ZIP: <code>system/lib64/faapypatch/lib/python3.14/LICENSE.txt</code>); packaging metadata dari Faa Magisk Python (MIT).</li>
+          <li>Proyek terkait: Faa Magisk Python (<code>faapython</code>), Faa Python3 (<code>faapythn</code>), Faa PyVim (<code>faapyvim</code>).</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Faa PyPatch v1.0.0 · PyPatch CLI 2.0.2 · MIT © 2026 Faa Ramadhan</span>
+      <span>
+        <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">GitHub</a>
+        · <a href="#ringkasan">Kembali ke atas</a>
+        · <a href="en/index.html" hreflang="en" lang="en">English</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

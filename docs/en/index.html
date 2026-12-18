@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faa PyPatch — Magisk module for PyPatch CLI on Android</title>
+  <meta name="description" content="Faa PyPatch: a Magisk/KernelSU/APatch module that runs PyPatch CLI 2.0.2 on Android. Built-in variant bundles Python 3.14.7 arm64; Single variant ships without a runtime, plus a standalone file.">
+  <meta name="theme-color" content="#060b1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Faa PyPatch — Magisk module for PyPatch CLI on Android">
+  <meta property="og:description" content="Magisk/KernelSU/APatch module in two variants: Built-in with bundled CPython 3.14.7 arm64, or Single using external Python 3.10+. Also available as standalone_file/pypatch.py.">
+  <link rel="canonical" href="https://faaramadhann.github.io/Faa-PyPatch/en/">
+  <link rel="alternate" hreflang="id" href="https://faaramadhann.github.io/Faa-PyPatch/">
+  <link rel="alternate" hreflang="en" href="https://faaramadhann.github.io/Faa-PyPatch/en/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081126'/%3E%3Cpath d='M18 22l10 10-10 10' fill='none' stroke='%2377adff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M34 42h12' stroke='%238fe3ff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../script.js" defer></script>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open table of contents">☰</button>
+      <a class="brand" href="#overview" aria-label="Faa PyPatch">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>Faa <strong>PyPatch</strong></span>
+      </a>
+      <nav class="header-nav" aria-label="Main navigation">
+        <a class="lang-link" href="../index.html" hreflang="id" lang="id">ID</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a class="lang-link is-active" href="index.html" hreflang="en" lang="en" aria-current="page">EN</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">Github</a>
+        <span class="header-sep" aria-hidden="true">|</span>
+        <a class="download-link" href="#download">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="sidebar" id="sidebar" aria-label="Table of contents">
+      <p class="sidebar-title">Contents</p>
+      <nav class="toc-nav">
+        <a class="toc-link is-active" href="#overview">Overview</a>
+        <a class="toc-link" href="#download">Download</a>
+        <a class="toc-link" href="#install">Installation</a>
+        <a class="toc-link" href="#usage">Usage</a>
+        <a class="toc-link" href="#format-v2">Patch Format v2</a>
+        <a class="toc-link" href="#format-v1">Patch Format v1</a>
+        <a class="toc-link" href="#payload-tab">Payload &amp; TAB</a>
+        <a class="toc-link" href="#generator">--custpatch Generator</a>
+        <a class="toc-link" href="#backup">Portable Backups</a>
+        <a class="toc-link" href="#undo">Undo</a>
+        <a class="toc-link" href="#export-import">Export &amp; Import</a>
+        <a class="toc-link" href="#reverse-info">Reverse &amp; Info</a>
+        <a class="toc-link" href="#menu">Interactive Menu</a>
+        <a class="toc-link" href="#security">Security</a>
+        <a class="toc-link" href="#changes">Behavior Changes</a>
+        <a class="toc-link" href="#limitations">Known Limitations</a>
+        <a class="toc-link" href="#build">Build &amp; Verification</a>
+        <a class="toc-link" href="#license">License</a>
+      </nav>
+    </aside>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close table of contents" aria-hidden="true"></button>
+
+    <main class="content" id="main">
+      <section class="section hero" id="overview">
+        <p class="eyebrow">Magisk · KernelSU · APatch</p>
+        <h1>PyPatch CLI on Android, <span>without runtime hassle.</span></h1>
+        <p class="lede">
+          <strong>Faa PyPatch</strong> packages PyPatch CLI 2.0.2 as a systemless
+          module with two choices: <strong>Built-in</strong>, shipping a private
+          CPython 3.14.7 arm64 runtime and standard library, or
+          <strong>Single</strong>, using Python 3.10+ from an external module.
+          No automatic patching, no boot service, and nothing overwrites ROM
+          utilities.
+        </p>
+        <ul class="pills">
+          <li>Module v1.0.0</li>
+          <li>PyPatch CLI 2.0.2</li>
+          <li>versionCode 100</li>
+          <li>MIT © 2026 Faa Ramadhan</li>
+          <li>Standalone file included</li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary" href="#download">Download module</a>
+          <a class="btn" href="#install">How to install</a>
+          <a class="btn" href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
+        </div>
+      </section>
+
+      <section class="section" id="download">
+        <h2>Download</h2>
+        <p>
+          Pick <strong>one</strong> ZIP that matches your setup. Every release
+          includes SHA-256 checksums on the release page and in
+          <code>dist/SHA256SUMS.txt</code> from a local build.
+        </p>
+        <div class="cards">
+          <div class="card">
+            <h3>Built-in</h3>
+            <p class="meta">faa-pypatch_1.0.0_built-in.zip · arm64-v8a · ±11 MiB</p>
+            <p>
+              Bundles CPython 3.14.7 arm64 and the standard library privately in
+              <code>/system/lib64/faapypatch</code>. Needs no other Python module
+              and does not install <code>/system/bin/python3</code>.
+            </p>
+            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_built-in.zip">Download Built-in</a></p>
+          </div>
+          <div class="card">
+            <h3>Single</h3>
+            <p class="meta">faa-pypatch_1.0.0_single.zip · ±50 KiB</p>
+            <p>
+              No runtime. Uses Python 3.10+ from <strong>Faa Magisk Python</strong>
+              (<code>faapython</code>) or <strong>Faa Python3</strong>
+              (<code>faapythn</code>) — install only one of them.
+            </p>
+            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_single.zip">Download Single</a></p>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Only need the CLI file?</strong> Grab
+          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
+          (<a href="https://raw.githubusercontent.com/FaaRamadhann/Faa-PyPatch/main/standalone_file/pypatch.py" target="_blank" rel="noopener">raw</a>).
+          It is identical to <code>pypatch.py</code> and only requires Python
+          3.10+ with the standard library.
+        </div>
+        <p class="small">
+          All releases:
+          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/releases" target="_blank" rel="noopener">github.com/FaaRamadhann/Faa-PyPatch/releases</a>.
+          Build locally: <code>python build/build.py</code> → two ZIPs in <code>dist/</code>.
+        </p>
+      </section>
+
+      <section class="section" id="install">
+        <h2>Installation</h2>
+        <ol>
+          <li>Flash <strong>one</strong> ZIP in the Magisk, KernelSU, or APatch app.</li>
+          <li>For the Single variant, make sure one external Python module is installed: Faa Magisk Python (<code>faapython</code>) <em>or</em> Faa Python3 (<code>faapythn</code>), never both.</li>
+          <li>Reboot if the installer asks you to.</li>
+          <li>Open a terminal (root or <code>adb shell</code>) and run <code>pypatch --version</code> and <code>pypatch --help</code>.</li>
+        </ol>
+        <h3>Module behavior</h3>
+        <ul>
+          <li>All files live only inside the module's systemless mount at <code>$MODPATH/system</code>.</li>
+          <li><code>customize.sh</code> sets executable permissions, SELinux contexts when available, and checks the runtime/CLI during installation.</li>
+          <li>The <code>/system/bin/pypatch</code> launcher derives its prefix from its own location, so it works from <code>/system/bin</code> or <code>$MODPATH/system/bin</code>, and handles paths with spaces.</li>
+          <li>No <code>service.sh</code>, <code>post-fs-data.sh</code>, cron jobs, or automatic boot patching.</li>
+          <li>Clean uninstall: remove the module in the manager. The installer/launcher writes nothing outside module ownership; the CLI only writes project files/backups you choose.</li>
+        </ul>
+        <h3>Variant comparison</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Aspect</th><th>Built-in</th><th>Single</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Python</td><td>Private CPython 3.14.7 arm64 + standard library</td><td>Not bundled</td></tr>
+              <tr><td>Runtime location</td><td><code>/system/lib64/faapypatch</code><br><code>/system/bin/faapypatch-python3.14</code></td><td>None</td></tr>
+              <tr><td>Interpreter source</td><td>Bundled, never falls back to system Python</td><td>External <code>python3</code>/<code>python</code>, requires Python 3.10+ and complete standard library</td></tr>
+              <tr><td>External requirement</td><td>None</td><td>Faa Magisk Python or Faa Python3 (pick one)</td></tr>
+              <tr><td>Architecture</td><td>arm64-v8a / Android linker64</td><td>Matches the external Python</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="usage">
+        <h2>Usage</h2>
+        <p>
+          Every PyPatch CLI command is available. With the module, invoke
+          <code>pypatch</code>; with the standalone file use
+          <code>python3 standalone_file/pypatch.py</code>.
+        </p>
+<pre><code>pypatch preview  PATCH
+pypatch check    PATCH [-d DIR]
+pypatch apply    PATCH [-d DIR] [--dry-run] [--no-backup]
+                 [--stop-on-error] [--backup-dir DIR] [-i]
+pypatch undo     [BACKUP|ID|latest] [--dry-run] [--force]
+                 [--cleanup] [--target DIR] [--backup-dir DIR]
+pypatch backup   [list|info|verify|remove|export|import|undo]
+pypatch backup                          # interactive menu on a TTY
+pypatch backup list
+pypatch backup info &lt;id&gt; [--json]
+pypatch backup verify &lt;id&gt;
+pypatch backup remove &lt;id|latest|--all&gt; [--yes]
+pypatch backup export &lt;id&gt; &lt;output.zip&gt; [--force]
+pypatch backup import &lt;archive.zip&gt;
+pypatch backup undo [&lt;id|latest&gt;] [--dry-run] [--force]
+pypatch reverse  INPUT [OUTPUT] [--force] [--stdout]
+pypatch info     PATCH [--json]
+pypatch convert  PATCH [-d DIR] [--to unified]
+pypatch json     PATCH
+pypatch --custpatch TARGET START END OUTPUT
+                 [--version 1|2] [--patch-version 1|2]
+                 [--context N] [--force] [--stdout]
+pypatch --version</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Exit code</th><th>Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>0</code></td><td>Success</td></tr>
+              <tr><td><code>1</code></td><td>Operational failure (missing target, patch mismatch, corrupt backup)</td></tr>
+              <tr><td><code>2</code></td><td>Patch syntax error or invalid CLI argument</td></tr>
+              <tr><td><code>130</code></td><td>Cancelled with Ctrl+C</td></tr>
+              <tr><td><code>127</code></td><td>Module launcher could not find/validate a Python runtime (not a CLI code)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Safe workflow example</h3>
+<pre><code>pypatch preview patch.pypatch
+pypatch check patch.pypatch -d /sdcard/project
+pypatch apply patch.pypatch -d /sdcard/project
+pypatch undo latest -d /sdcard/project --dry-run
+pypatch undo latest -d /sdcard/project</code></pre>
+      </section>
+
+      <section class="section" id="format-v2">
+        <h2>Patch Format v2</h2>
+<pre><code># pypatch v2
+--- path/relative.c
++++ path/relative.c
+[replace 2]
+- old line
++ new line
+[insert-after 4]
++ extra line after line 4
+[insert-before 1]
++ line at the start of the file
+[delete 6]
+- deleted line</code></pre>
+        <ul>
+          <li>The header must be <code># pypatch v2</code> on the first line; unknown headers or other versions are rejected.</li>
+          <li><code>[replace N]</code> replaces lines <code>N..N+k-1</code> with <code>+</code> lines; at least one <code>-</code> line is required, while <code>+</code> may be empty.</li>
+          <li><code>[insert-after N]</code> inserts after line <code>N</code> (<code>N=0</code> means the start of the file); <code>[insert-before N]</code> inserts before line <code>N</code>.</li>
+          <li><code>[delete N]</code> deletes exactly one line <code>N</code> with one matching <code>-</code> line.</li>
+          <li>Line numbers refer to the original (static) file; <code>-</code> text is verified exactly and the whole apply is all-or-nothing.</li>
+          <li><code>new file</code> and <code>delete file</code> are supported; duplicate blocks, duplicate markers, renames (<code>---</code> != <code>+++</code>), and unsafe paths are rejected.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="format-v1">
+        <h2>Patch Format v1 (compatible)</h2>
+<pre><code># pypatch v1
+--- path/relative.txt
++++ path/relative.txt
+2- old line
+2+ new line
+3+ extra line
+0+ line at the start of the file</code></pre>
+        <ul>
+          <li><code>N- text</code> deletes line <code>N</code>; <code>N--</code> deletes an empty line.</li>
+          <li><code>N+ text</code> inserts after line <code>N</code>; <code>N+</code> inserts an empty line.</li>
+          <li><code>N+</code> is valid for <code>0..number_of_lines</code>; operations on the same number keep their occurrence order.</li>
+          <li><code>new file</code> / <code>delete file</code> mark new/deleted file blocks; <code>delete file</code> without operations deletes a file regardless of its content.</li>
+          <li>Legacy v1 patches remain accepted with the same semantics.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="payload-tab">
+        <h2>Payload, Whitespace, and TAB</h2>
+        <ul>
+          <li>Operation text is preserved byte-for-byte: leading/trailing spaces, TABs, blank lines, encoding (UTF-8 / UTF-8 BOM / UTF-16 BOM), LF/CRLF newlines, and presence/absence of a final newline.</li>
+          <li>Native TABs can follow the marker directly: v1 <code>N-&lt;TAB&gt;text</code> / <code>N+&lt;TAB&gt;text</code>; v2 <code>-&lt;TAB&gt;text</code> / <code>+&lt;TAB&gt;text</code>.</li>
+          <li>TAB escapes: <code>\T</code>, <code>\T1</code>, <code>\T2</code>, <code>\T3</code>, <code>\T{n}</code>; escaped TABs are limited to 256 per payload line.</li>
+          <li>General <code>\e</code> escapes: <code>\e\t</code> (TAB), <code>\e\s</code> (space), <code>\e\\</code> (backslash). One separator space before an escape is allowed and is not part of the payload.</li>
+          <li>Payloads starting with <code>\e</code>/<code>\T</code> are always parsed as escapes; for literal text starting with a backslash use <code>\e\\...</code>.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="generator">
+        <h2><code>--custpatch</code> Generator</h2>
+<pre><code>pypatch --custpatch drivers/example.c 100 120 sample.pypatch
+pypatch -cp drivers/example.c 100 120 sample_v2.pypatch --version 2
+pypatch -cp drivers/example.c 100 120 sample.pypatch --context 3</code></pre>
+        <ul>
+          <li><code>TARGET START END OUTPUT</code> uses real line numbers in the target file.</li>
+          <li><code>--version 1|2</code> selects the output format (default 1); <code>--patch-version</code> is an alias; other values are rejected without writing output.</li>
+          <li><code>--context N</code> adds context lines as <code># KEEP CONTEXT ...</code> comments ignored by the parser.</li>
+          <li>The generator picks unambiguous TAB/escape encoding so whitespace and TABs are preserved exactly and the result passes <code>preview</code>, <code>check</code>, and <code>apply --dry-run</code>.</li>
+          <li><code>--force</code> overwrites existing output; <code>--stdout</code> sends the result to stdout.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="backup">
+        <h2>Portable Backups</h2>
+<pre><code>.pypatch-backup/
+  backup_001/
+    manifest.json
+    original_files/
+      relative/path/file.txt</code></pre>
+        <ul>
+          <li>Every <code>apply</code> (unless <code>--no-backup</code>) creates a unique <code>backup_NNN</code> ID that is never overwritten; default location is <code>.pypatch-backup</code> in the working directory, overridable via <code>--backup-dir</code> or <code>PYPATCH_BACKUP_DIR</code>.</li>
+          <li>The manifest records format, version, ID, time, patch, target, file list, SHA-256, size, mode, post-patch state, and undo data.</li>
+          <li>A backup is created only after all validation passes; a failed apply leaves no backup or file changes.</li>
+          <li><code>backup list</code>, <code>backup info &lt;id&gt; [--json]</code>, <code>backup verify &lt;id&gt;</code>, and <code>backup remove</code> (with confirmation or <code>--yes</code>) are available; traversal/absolute/symlink/escape paths are rejected.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="undo">
+        <h2>Undo</h2>
+<pre><code>pypatch undo                       # latest backup
+pypatch undo backup_001
+pypatch undo backup_001 --dry-run
+pypatch undo backup_001 --force</code></pre>
+        <ul>
+          <li>Undo verifies the manifest and original data integrity (SHA-256/size) before writing; backups are not deleted automatically unless <code>--cleanup</code> is requested.</li>
+          <li>File changes after apply are treated as conflicts and block undo; <code>--force</code> overrides explicitly.</li>
+          <li><code>--dry-run</code> lists files to restore, conflicts, and missing/corrupt backup data without changing anything.</li>
+          <li>Files created by the patch are deleted; files deleted by the patch are restored when original data is available. <code>--target DIR</code> binds undo to an explicit target.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="export-import">
+        <h2>Backup Export &amp; Import</h2>
+<pre><code>pypatch backup export backup_001 archive.zip
+pypatch backup import archive.zip</code></pre>
+        <ul>
+          <li>Export creates a portable ZIP containing <code>manifest.json</code> and <code>original_files/...</code> with verified SHA-256 and sizes; existing output is rejected unless <code>--force</code> is used.</li>
+          <li>Import validates every entry before writing: traversal, absolute/drive-letter paths, unsafe backslashes, symlinks, duplicate/missing manifests, and checksum/size mismatches are rejected.</li>
+          <li>Import is atomic and never overwrites an existing backup; the imported backup gets a new ID.</li>
+          <li>Resource limits: 10,000 entries, 16 MiB manifest, 64 MiB per file, 256 MiB total decompressed, 256 MiB archive on disk.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="reverse-info">
+        <h2>Reverse &amp; Info</h2>
+<pre><code>pypatch reverse original.pypatch reversed.pypatch
+pypatch reverse original.pypatch --stdout
+pypatch info original.pypatch
+pypatch info original.pypatch --json</code></pre>
+        <ul>
+          <li><code>reverse</code> supports v1/v2: <code>-</code>/<code>+</code> operations are swapped, insert-after/insert-before become delete and vice versa, and <code>delete file</code> becomes <code>new file</code> when original contents are available; ambiguous cases are rejected.</li>
+          <li>Reverse output must pass <code>preview</code>, <code>check</code>, and <code>apply --dry-run</code>.</li>
+          <li><code>info</code> reports format version, syntax status, file/operation counts, created/deleted/modified file counts, TAB usage, and whitespace characteristics; <code>--json</code> is stable for CI.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="menu">
+        <h2>Interactive Menu</h2>
+        <p>
+          <code>pypatch backup</code> without a subcommand opens an interactive
+          TTY menu: list, inspect/info, verify, undo, export, import, remove one
+          backup, remove all backups, and exit. In non-TTY environments
+          (pipes/CI), the command does not hang and prints the equivalent backup
+          subcommand guide.
+        </p>
+      </section>
+
+      <section class="section" id="security">
+        <h2>Security and Integrity Guarantees</h2>
+        <ul>
+          <li><strong>Safe paths:</strong> absolute paths, traversal (<code>..</code>), UNC paths, drive letters, alternate data streams (<code>:</code>), Windows device names, components ending with spaces/dots, and symlinks are rejected; targets always stay inside <code>-d</code>.</li>
+          <li><strong>All-or-nothing:</strong> every block is validated and planned before any file changes.</li>
+          <li><strong>Atomic writes:</strong> temporary file in the same directory then <code>os.replace</code>; new files use <code>O_EXCL</code>/atomic hard-link; modes are applied through a descriptor (<code>os.fchmod()</code>) and mode failures are never ignored; fallback cleanup only removes a file if it is still identical.</li>
+          <li><strong>Concurrent change detection:</strong> paths are revalidated and contents compared with the planning snapshot before commit; external changes abort the transaction.</li>
+          <li><strong>Rollback:</strong> a commit failure restores all changes and original modes, and never overwrites/deletes external targets; failures are reported as <code>rollback TIDAK lengkap</code> and the backup is kept.</li>
+          <li><strong>POSIX TOCTOU:</strong> parent traversal is descriptor-relative with <code>dir_fd</code> + <code>O_DIRECTORY | O_NOFOLLOW</code>; non-dirfd fallbacks (including Windows) still validate paths/lstat but cannot fully close ancestor races.</li>
+          <li><strong>Backup trust boundary &amp; undo conflicts:</strong> backups are trusted input; the manifest target must match the working directory or <code>--target</code>; post-patch changes block undo unless <code>--force</code> is used.</li>
+          <li><strong>Byte preservation:</strong> encoding, per-line newline style, final newline, and POSIX modes are preserved; binary files are rejected.</li>
+          <li><strong>Module security:</strong> the bundled runtime is validated without silent fallback; the Single variant validates the external interpreter; <code>customize.sh</code> only touches <code>$MODPATH</code>; there is no boot service.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="changes">
+        <h2>Breaking Behavior Changes</h2>
+        <ul>
+          <li>Headers must be <code># pypatch v1</code> or <code># pypatch v2</code>; other headers are rejected.</li>
+          <li>Default backups use <code>.pypatch-backup/backup_NNN/</code> with <code>manifest.json</code> + <code>original_files/</code>; legacy format v3 manifests remain compatible.</li>
+          <li><code>undo</code> without arguments means <code>latest</code>; backups are not deleted automatically after undo.</li>
+          <li><code>apply</code> prints <code>Backup:</code>, <code>ID:</code>, and <code>Undo:</code>.</li>
+          <li>Unsafe input that legacy releases silently accepted (traversal, duplicate deletes, ignored <code>0+</code>, overwriting new files, renames) remains rejected.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="limitations">
+        <h2>Known Limitations</h2>
+        <ul>
+          <li>Binary files are not text patch targets.</li>
+          <li>Reverse cannot restore the contents of <code>delete file</code> without original lines (<code>-</code>); that case is rejected.</li>
+          <li>Final-newline metadata is not stored for operations that do not touch the last line; reversing final-newline changes may need manual adjustment.</li>
+          <li>Platforms without <code>dir_fd</code>/<code>O_NOFOLLOW</code> (including Windows) cannot fully close ancestor TOCTOU gaps; path/lstat validation is still performed.</li>
+          <li>Windows/filesystems without full POSIX mode bits only support platform mode semantics, not exact POSIX permission restoration.</li>
+          <li>Zero-context <code>convert</code> output does not include final newline info or actual line counts for <code>delete file</code> without operations; use <code>-d</code>.</li>
+          <li>The Built-in variant is arm64-v8a only with the standard Android linker.</li>
+          <li>Builds, ZIP structure, and automated tests run on a Windows host with Git Bash; a real Android flash and arm64 runtime execution have not been tested in this environment.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="build">
+        <h2>Build &amp; Verification</h2>
+<pre><code>python build/build.py                 # build both variants into dist/
+python build/build.py --check         # validate without writing ZIPs
+python build/build.py --variant built-in --output-dir dist
+python build/build.py --variant single --output-dir dist
+python -m pytest -q
+python -m ruff check build tests</code></pre>
+        <p>
+          The build validates <code>module.prop</code> metadata, CLI version vs
+          <code>cliVersion</code>, artifact name consistency, LF line endings,
+          executable permissions in the ZIP, forbidden/cache files, ZIP
+          integrity, and AArch64 ELF + Android linker
+          <code>/system/bin/linker64</code> + Python version of the Built-in
+          runtime. Output is deterministic and <code>dist/SHA256SUMS.txt</code>
+          records each artifact's SHA-256.
+        </p>
+        <p>
+          Source layout: <code>build/config/</code>, <code>module/common/</code>,
+          <code>module/built-in/</code>, <code>module/single/</code>,
+          <code>standalone_file/pypatch.py</code>, <code>pypatch.py</code>,
+          <code>docs/</code>, <code>tests/</code>, and <code>patches/</code>.
+          Module versions follow <code>MAJOR.MINOR.PATCH</code>; normal updates
+          bump PATCH and <code>versionCode</code> must always increase.
+        </p>
+      </section>
+
+      <section class="section" id="license">
+        <h2>License &amp; Credits</h2>
+        <ul>
+          <li>Module code, build system, documentation, and PyPatch CLI: <strong>MIT License</strong>, Copyright (c) 2026 Faa Ramadhan. See <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>.</li>
+          <li>Built-in runtime: CPython 3.14.7 under the PSF License Agreement (copy inside the ZIP: <code>system/lib64/faapypatch/lib/python3.14/LICENSE.txt</code>); packaging metadata from Faa Magisk Python (MIT).</li>
+          <li>Related projects: Faa Magisk Python (<code>faapython</code>), Faa Python3 (<code>faapythn</code>), Faa PyVim (<code>faapyvim</code>).</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Faa PyPatch v1.0.0 · PyPatch CLI 2.0.2 · MIT © 2026 Faa Ramadhan</span>
+      <span>
+        <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">GitHub</a>
+        · <a href="#overview">Back to top</a>
+        · <a href="../index.html" hreflang="id" lang="id">Bahasa Indonesia</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

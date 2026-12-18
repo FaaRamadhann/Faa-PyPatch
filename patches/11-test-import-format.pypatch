@@ -1,0 +1,6 @@
+# pypatch v1
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+5+ from conftest import patch_text, run_cli
+8- from conftest import patch_text, run_cli
+

@@ -1,0 +1,126 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+2452-     if path.exists() and not force:
+2453-         raise PatchFileError(
+2454-             f"Output sudah ada: {path}; gunakan --force untuk menimpanya"
+2455-         )
+2456+     temporary: str | None = None
+2459+         with os.fdopen(fd, "wb") as stream:
+2459+             stream.write(data)
+2459+             stream.flush()
+2459+             os.fsync(stream.fileno())
+2459+         if force:
+2460-         try:
+2461-             with os.fdopen(fd, "wb") as stream:
+2462-                 stream.write(data)
+2463-                 stream.flush()
+2464-                 os.fsync(stream.fileno())
+2465+             temporary = None
+2465+         else:
+2465+             # Hard-link publication is atomic and fails with EEXIST if a
+2465+             # concurrent process created the destination after any advisory
+2465+             # pre-check. It never replaces an existing destination.
+2465+             try:
+2465+                 os.link(temporary, path)
+2465+             except FileExistsError as exc:
+2465+                 raise PatchFileError(
+2465+                     f"Output sudah ada: {path}; gunakan --force untuk menimpanya"
+2465+                 ) from exc
+2465+             os.unlink(temporary)
+2465+             temporary = None
+2465+     except OSError as exc:
+2465+         if isinstance(exc, PatchFileError):
+2465+             raise
+2465+         raise PatchFileError(f"Tidak bisa menulis output {path}: {exc}") from exc
+2465+     finally:
+2465+         if temporary is not None:
+2466-         except BaseException:
+2471-             raise
+2472-     except OSError as exc:
+2473-         raise PatchFileError(f"Tidak bisa menulis output {path}: {exc}") from exc
+2498+     if not stdout:
+2498+         source_canonical = source.resolve(strict=False)
+2498+         output_canonical = Path(output).resolve(strict=False)
+2498+         if source_canonical == output_canonical:
+2498+             raise PatchSyntaxError(
+2498+                 "Source dan output tidak boleh menunjuk file yang sama."
+2498+             )
+
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+2+ import os
+169+
+169+
+169+ def test_generator_rejects_source_output_collision(tmp_path: Path, monkeypatch) -> None:
+169+     monkeypatch.chdir(tmp_path)
+169+     source = tmp_path / "same.c"
+169+     source.write_bytes(b"one\n")
+169+     with pytest.raises(pp.PatchSyntaxError, match="Source dan output"):
+169+         pp.generate_custom_patch(source, 1, 1, source)
+169+     assert source.read_bytes() == b"one\n"
+169+
+169+
+169+ def test_generator_rejects_symlink_source_output_alias(tmp_path: Path, monkeypatch) -> None:
+169+     monkeypatch.chdir(tmp_path)
+169+     source = tmp_path / "source.c"
+169+     alias = tmp_path / "alias.c"
+169+     source.write_bytes(b"one\n")
+169+     try:
+169+         os.symlink(source, alias)
+169+     except (OSError, NotImplementedError):
+169+         pytest.skip("OS tidak mengizinkan pembuatan symlink")
+169+     with pytest.raises(pp.PatchSyntaxError, match="Source dan output"):
+169+         pp.generate_custom_patch(source, 1, 1, alias, force=True)
+169+     assert source.read_bytes() == b"one\n"
+169+
+169+
+169+ def test_generated_output_no_clobber_race(tmp_path: Path, monkeypatch) -> None:
+169+     monkeypatch.chdir(tmp_path)
+169+     source = tmp_path / "source.c"
+169+     output = tmp_path / "output.pypatch"
+169+     source.write_bytes(b"one\n")
+169+     original_link = pp.os.link
+169+
+169+     def race_link(temporary: str, destination: Path) -> None:
+169+         output.write_bytes(b"created by another process")
+169+         raise FileExistsError(destination)
+169+
+169+     monkeypatch.setattr(pp.os, "link", race_link)
+169+     with pytest.raises(pp.PatchFileError, match="Output sudah ada"):
+169+         pp.generate_custom_patch(source, 1, 1, output)
+169+     assert output.read_bytes() == b"created by another process"
+169+     monkeypatch.setattr(pp.os, "link", original_link)
+169+     assert not list(tmp_path.glob(".output.pypatch.*"))
+169+
+169+
+169+ def test_generated_output_force_replaces_atomically(tmp_path: Path, monkeypatch) -> None:
+169+     monkeypatch.chdir(tmp_path)
+169+     source = tmp_path / "source.c"
+169+     output = tmp_path / "output.pypatch"
+169+     source.write_bytes(b"one\n")
+169+     output.write_bytes(b"old")
+169+     original = source.read_bytes()
+169+     pp.generate_custom_patch(source, 1, 1, output, force=True)
+169+     assert output.read_bytes().startswith(b"# pypatch v1\n")
+169+     assert source.read_bytes() == original
+169+     assert not list(tmp_path.glob(".output.pypatch.*"))
+169+
+169+
+169+ def test_generated_output_temp_cleanup_on_write_failure(tmp_path: Path, monkeypatch) -> None:
+169+     monkeypatch.chdir(tmp_path)
+169+     source = tmp_path / "source.c"
+169+     output = tmp_path / "output.pypatch"
+169+     source.write_bytes(b"one\n")
+169+     original_fsync = pp.os.fsync
+169+
+169+     def fail_fsync(fd: int) -> None:
+169+         raise OSError("simulated fsync failure")
+169+
+169+     monkeypatch.setattr(pp.os, "fsync", fail_fsync)
+169+     with pytest.raises(pp.PatchFileError, match="fsync failure"):
+169+         pp.generate_custom_patch(source, 1, 1, output)
+169+     monkeypatch.setattr(pp.os, "fsync", original_fsync)
+169+     assert not output.exists()
+169+     assert not list(tmp_path.glob(".output.pypatch.*"))
+

@@ -1,0 +1,69 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+2512+     rel = _generator_path(source, Path.cwd())
+2513-     rel = _generator_path(source, Path(output).parent)
+
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+55+ def test_generator_preserves_template_and_check_apply_undo(tmp_path: Path, monkeypatch) -> None:
+55+     monkeypatch.chdir(tmp_path)
+56- def test_generator_preserves_template_and_check_apply_undo(tmp_path: Path) -> None:
+81+ def test_generator_rejects_existing_output_without_force(tmp_path: Path, monkeypatch) -> None:
+81+     monkeypatch.chdir(tmp_path)
+82- def test_generator_rejects_existing_output_without_force(tmp_path: Path) -> None:
+92+ def test_generator_validates_range_and_stdout(tmp_path: Path, capsys, monkeypatch) -> None:
+92+     monkeypatch.chdir(tmp_path)
+93- def test_generator_validates_range_and_stdout(tmp_path: Path, capsys) -> None:
+115+
+115+
+115+ def test_generator_source_and_output_separate_nested_directories(tmp_path: Path) -> None:
+115+     source = tmp_path / "drivers" / "example.c"
+115+     output = tmp_path / "patches" / "gpu" / "example.pypatch"
+115+     source.parent.mkdir(parents=True)
+115+     source.write_bytes(b"one\n\ttwo\nthree\n")
+115+     original = source.read_bytes()
+115+
+115+     result = run_cli(
+115+         "--custpatch", str(source), "1", "3", str(output), cwd=tmp_path
+115+     )
+115+     assert result.returncode == 0, result.stderr
+115+     assert output.exists()
+115+     assert source.read_bytes() == original
+115+     generated = output.read_text(encoding="utf-8")
+115+     assert "--- drivers/example.c\n" in generated
+115+     assert "+++ drivers/example.c\n" in generated
+115+     parsed = pp.read_patch_file(output)
+115+     assert [block.path for block in parsed.blocks] == ["drivers/example.c"]
+115+
+115+
+115+ def test_generator_same_directory_output(tmp_path: Path, monkeypatch) -> None:
+115+     monkeypatch.chdir(tmp_path)
+115+     source = tmp_path / "example.c"
+115+     output = tmp_path / "example.pypatch"
+115+     source.write_bytes(b"one\ntwo\n")
+115+     pp.generate_custom_patch(source, 1, 1, output)
+115+     assert "--- example.c\n" in output.read_text(encoding="utf-8")
+115+
+115+
+115+ def test_generator_rejects_source_outside_current_directory(tmp_path: Path) -> None:
+115+     source = tmp_path / "outside.c"
+115+     output = Path.cwd() / "outside-generator-test.pypatch"
+115+     source.write_bytes(b"outside\n")
+115+     try:
+115+         with pytest.raises(pp.PatchSyntaxError, match="direktori kerja"):
+115+             pp.generate_custom_patch(source, 1, 1, output)
+115+         assert not output.exists()
+115+     finally:
+115+         output.unlink(missing_ok=True)
+115+
+115+
+115+ def test_generator_rejects_traversal_target_path(tmp_path: Path) -> None:
+115+     source = tmp_path / "source.c"
+115+     source.write_bytes(b"one\n")
+115+     output = tmp_path / "patches" / "out.pypatch"
+115+     output.parent.mkdir()
+115+     with pytest.raises(pp.PatchSyntaxError, match="direktori kerja"):
+115+         pp.generate_custom_patch(source, 1, 1, output)
+115+     assert not output.exists()
+

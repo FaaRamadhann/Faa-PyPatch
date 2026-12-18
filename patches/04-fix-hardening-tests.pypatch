@@ -1,0 +1,18 @@
+# pypatch v1
+--- tests/test_hardening.py
++++ tests/test_hardening.py
+10--
+204-     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+204+     backup, _plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+217-     backup, plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+217+     backup, _plan = make_backup(root, "--- a.txt\n+++ a.txt\n1- before\n1+ after\n")
+270+     stored = backup / "a.txt"
+270+     sibling = backup / "a-copy.txt"
+270+     sibling.write_bytes(b"before\n")
+270+     stored.unlink()
+270+     make_symlink(sibling, stored)
+271-     outside = tmp_path / "outside.txt"
+272-     outside.write_bytes(b"before\n")
+273-     stored = backup / "a.txt"
+274-     stored.unlink()
+275-     make_symlink(outside, stored)

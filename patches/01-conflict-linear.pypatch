@@ -1,0 +1,35 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+1079+     # Cek lewat ancestor langsung: O(n * kedalaman path), bukan O(n^2).
+1079+     changes_by_key = {_path_key(change.target): change for change in plan.changes}
+1079+     conflict_errors: list[tuple[str, str]] = []
+1079+     reported: set[tuple[str, str]] = set()
+1079+     for change in plan.changes:
+1079+         current = change.target.parent
+1079+         while _is_within(current, root) and not _same_path(current, root):
+1079+             outer = changes_by_key.get(_path_key(current))
+1079+             if outer is not None:
+1079+                 pair = (outer.rel_path, change.rel_path)
+1079+                 if pair not in reported:
+1079+                     reported.add(pair)
+1079+                     conflict_errors.append(
+1079+                         (
+1079+                             outer.rel_path,
+1079+                             f"path konflik: {outer.rel_path} adalah file induk "
+1079+                             f"dari {change.rel_path}",
+1079+                         )
+1079+                     )
+1079+             current = current.parent
+1080-     conflict_errors: list[tuple[str, str]] = []
+1081-     for outer in plan.changes:
+1082-         for inner in plan.changes:
+1083-             if outer is inner:
+1084-                 continue
+1085-             if _is_parent_path(outer.target, inner.target):
+1086-                 conflict_errors.append(
+1087-                     (
+1088-                         outer.rel_path,
+1089-                         f"path konflik: {outer.rel_path} adalah file induk dari {inner.rel_path}",
+1090-                     )
+1091-                 )

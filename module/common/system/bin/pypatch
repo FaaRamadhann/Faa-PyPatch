@@ -1,0 +1,169 @@
+#!/system/bin/sh
+# Faa PyPatch - launcher CLI (varian Built-in dan Single).
+#
+# Built-in memakai runtime Python privat milik modul:
+#   interpreter : /system/bin/faapypatch-python3.14
+#   PYTHONHOME  : /system/lib64/faapypatch
+#
+# Single tidak membawa Python. Launcher mencari python3/python dari modul
+# Python luar (Faa Magisk Python / Faa Python3), memvalidasi versi 3.10+ serta
+# standard library yang dibutuhkan, dan menolak interpreter yang tidak cocok
+# dengan pesan jelas. Tidak ada fallback diam-diam ke Python yang salah.
+#
+# Launcher menurunkan prefix dari lokasi skrip sendiri sehingga bisa dipanggil
+# lewat /system/bin/pypatch maupun langsung dari $MODPATH/system/bin/pypatch.
+
+SELF="$0"
+if command -v readlink >/dev/null 2>&1; then
+  RESOLVED=$(readlink -f "$SELF" 2>/dev/null) || RESOLVED=""
+  if [ -n "$RESOLVED" ]; then
+    SELF="$RESOLVED"
+  fi
+fi
+
+case "$SELF" in
+  */*) BIN_DIR="${SELF%/*}" ;;
+  *) BIN_DIR="." ;;
+esac
+case "$BIN_DIR" in
+  */) PREFIX="${BIN_DIR%/}" ;;
+  */*) PREFIX="${BIN_DIR%/*}" ;;
+  *) PREFIX="." ;;
+esac
+[ -n "$PREFIX" ] || PREFIX="/"
+
+CLI="$PREFIX/etc/faapypatch/pypatch.py"
+VARIANT_FILE="$PREFIX/etc/faapypatch/variant"
+
+if [ ! -f "$CLI" ] || [ ! -f "$VARIANT_FILE" ]; then
+  if [ -f "/system/etc/faapypatch/pypatch.py" ] && \
+     [ -f "/system/etc/faapypatch/variant" ]; then
+    PREFIX="/system"
+    CLI="/system/etc/faapypatch/pypatch.py"
+    VARIANT_FILE="/system/etc/faapypatch/variant"
+  else
+    echo "[PyPatch] ERROR: file modul Faa PyPatch tidak lengkap di $PREFIX/etc/faapypatch." >&2
+    echo "[PyPatch] Reinstall modul Faa PyPatch (Built-in atau Single)." >&2
+    exit 127
+  fi
+fi
+ETC_DIR="$PREFIX/etc/faapypatch"
+
+VARIANT=""
+while IFS='=' read -r KEY VALUE; do
+  if [ "$KEY" = "variant" ]; then
+    VARIANT="$VALUE"
+  fi
+done < "$VARIANT_FILE"
+
+case "$VARIANT" in
+  built-in|single) ;;
+  *)
+    echo "[PyPatch] ERROR: varian modul tidak dikenal: '$VARIANT'." >&2
+    echo "[PyPatch] Reinstall modul Faa PyPatch (Built-in atau Single)." >&2
+    exit 127
+    ;;
+esac
+
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONNOUSERSITE=1
+unset PYTHONPATH
+unset PYTHONSTARTUP
+
+if [ "$VARIANT" = "built-in" ]; then
+  PYTHON="$PREFIX/bin/faapypatch-python3.14"
+  PYHOME="$PREFIX/lib64/faapypatch"
+  STDLIB="$PYHOME/lib/python3.14"
+  PYDYN="$STDLIB/lib-dynload"
+
+  if [ ! -x "$PYTHON" ] || [ ! -f "$PYHOME/libpython3.14.so" ] || \
+     [ ! -d "$STDLIB" ] || [ ! -d "$PYDYN" ]; then
+    echo "[PyPatch] ERROR: runtime Python 3.14.7 bundled tidak lengkap." >&2
+    echo "[PyPatch] Dicari di: $PYTHON dan $PYHOME" >&2
+    echo "[PyPatch] Modul Built-in tidak memakai Python sistem sebagai fallback." >&2
+    echo "[PyPatch] Reinstall ZIP faa-pypatch varian Built-in." >&2
+    exit 127
+  fi
+
+  for DEP in \
+    "$STDLIB/os.py" \
+    "$STDLIB/hashlib.py" \
+    "$STDLIB/hmac.py" \
+    "$STDLIB/json/__init__.py" \
+    "$STDLIB/zipfile/__init__.py" \
+    "$STDLIB/encodings/__init__.py"
+  do
+    if [ ! -f "$DEP" ]; then
+      echo "[PyPatch] ERROR: dependency bundled hilang: $DEP" >&2
+      echo "[PyPatch] Reinstall ZIP faa-pypatch varian Built-in." >&2
+      exit 127
+    fi
+  done
+  if ! ls "$PYDYN"/zlib*.so >/dev/null 2>&1; then
+    echo "[PyPatch] ERROR: ekstensi zlib bundled hilang di $PYDYN." >&2
+    echo "[PyPatch] Reinstall ZIP faa-pypatch varian Built-in." >&2
+    exit 127
+  fi
+
+  export PYTHONHOME="$PYHOME"
+  export LD_LIBRARY_PATH="$PYDYN:$PYHOME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  exec "$PYTHON" "$CLI" "$@"
+fi
+
+# Varian Single: cari dan validasi Python eksternal.
+PYPATCH_PROBE='import sys
+if sys.version_info < (3, 10):
+    sys.stderr.write("butuh Python 3.10+, ditemukan " + ".".join(str(x) for x in sys.version_info[:3]))
+    raise SystemExit(3)
+mods = ("argparse", "collections.abc", "contextlib", "contextvars", "dataclasses", "datetime", "difflib", "hashlib", "hmac", "json", "os", "pathlib", "re", "shutil", "stat", "tempfile", "zipfile", "zlib")
+missing = []
+for name in mods:
+    try:
+        __import__(name)
+    except Exception as exc:
+        missing.append(name + " (" + type(exc).__name__ + ")")
+if missing:
+    sys.stderr.write("standard library tidak lengkap: " + ", ".join(missing))
+    raise SystemExit(4)
+sys.stdout.write(".".join(str(x) for x in sys.version_info[:3]))'
+
+PYTHON=""
+FAILED_CANDIDATES=""
+for CANDIDATE in python3 python; do
+  CANDIDATE_PATH=$(command -v "$CANDIDATE" 2>/dev/null) || CANDIDATE_PATH=""
+  [ -n "$CANDIDATE_PATH" ] || continue
+
+  if [ ! -f "$CANDIDATE_PATH" ] || [ ! -x "$CANDIDATE_PATH" ]; then
+    echo "[PyPatch] Peringatan: kandidat $CANDIDATE ($CANDIDATE_PATH) tidak dapat dieksekusi; dilewati." >&2
+    FAILED_CANDIDATES="${FAILED_CANDIDATES}  - $CANDIDATE ($CANDIDATE_PATH): tidak dapat dieksekusi
+"
+    continue
+  fi
+
+  PROBE_OUT=$("$CANDIDATE_PATH" -c "$PYPATCH_PROBE" 2>&1)
+  PROBE_RC=$?
+  if [ "$PROBE_RC" -eq 0 ]; then
+    PYTHON="$CANDIDATE_PATH"
+    break
+  fi
+
+  [ -n "$PROBE_OUT" ] || PROBE_OUT="probe gagal (kode $PROBE_RC)"
+  echo "[PyPatch] Peringatan: kandidat $CANDIDATE ($CANDIDATE_PATH) ditolak: $PROBE_OUT" >&2
+  FAILED_CANDIDATES="${FAILED_CANDIDATES}  - $CANDIDATE ($CANDIDATE_PATH): $PROBE_OUT
+"
+done
+
+if [ -z "$PYTHON" ]; then
+  echo "[PyPatch] ERROR: Python 3.10+ dengan standard library lengkap tidak ditemukan." >&2
+  echo "[PyPatch] Varian Single butuh salah satu modul Python:" >&2
+  echo "[PyPatch]   - Faa Magisk Python (id: faapython)" >&2
+  echo "[PyPatch]   - Faa Python3 (id: faapythn)" >&2
+  echo "[PyPatch] Pasang satu modul saja, reboot, lalu jalankan: pypatch --version" >&2
+  if [ -n "$FAILED_CANDIDATES" ]; then
+    echo "[PyPatch] Kandidat yang diperiksa:" >&2
+    printf '%s' "$FAILED_CANDIDATES" >&2
+  fi
+  exit 127
+fi
+
+exec "$PYTHON" "$CLI" "$@"

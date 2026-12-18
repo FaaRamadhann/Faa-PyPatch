@@ -1,0 +1,13 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+313+     if not payload.startswith(("\\e",)):
+314-     if not payload.startswith("\\e"):
+338+     if text.startswith((" ", "\\")):
+339-     if text.startswith(" ") or text.startswith("\\"):
+
+--- tests/test_custom_patch.py
++++ tests/test_custom_patch.py
+3- import subprocess
+4- import sys
+

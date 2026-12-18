@@ -1,0 +1,53 @@
+# Python caches / bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+/.pytest_cache/
+/.ruff_cache/
+/.mypy_cache/
+.coverage
+htmlcov/
+/.venv/
+/venv/
+
+# Generated release artifacts
+dist/
+*.zip
+
+# Build outputs (source build/build.py + build/config tetap dilacak)
+build/*
+!build/build.py
+!build/config/
+!build/config/**
+
+# Test dan patch scratch (source test dan sampel .pypatch tetap dilacak)
+tests/**/__pycache__/
+tests/**/.pytest_cache/
+tests/**/*.log
+tests/**/*.tmp
+tests/**/*.zip
+tests/**/*.bak
+patches/**/__pycache__/
+patches/**/*.log
+patches/**/*.tmp
+patches/**/*.zip
+patches/**/*.bak
+
+# Backup/undo dan log lokal dari penggunaan pypatch
+.pypatch-backup/
+backup_*/
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Arsip sumber lokal
+*.tar.gz
+*.tgz
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

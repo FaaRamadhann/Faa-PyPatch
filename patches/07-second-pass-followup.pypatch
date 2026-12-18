@@ -1,0 +1,19 @@
+# pypatch v1
+--- pypatch.py
++++ pypatch.py
+1522+                 stored = _read_bytes_no_follow(dst)
+1523-                 stored = dst.read_bytes()
+
+--- README.md
++++ README.md
+77+   `os.unlink`, `os.rmdir`), sehingga penukaran direktori parent terakhir
+77+   menjadi symlink setelah validasi tidak mengalihkan operasi. Penukaran pada
+77+   komponen ancestor masih mungkin karena traversal dirfd dari root belum
+77+   diimplementasikan. Di Windows flag/descriptor tersebut tidak tersedia;
+77+   validasi ulang path tetap dilakukan tepat sebelum operasi, tetapi celah
+77+   TOCTOU tidak dapat ditutup sepenuhnya (batasan platform).
+78-   `os.unlink`, `os.rmdir`), sehingga penukaran parent menjadi symlink setelah
+79-   validasi tidak mengalihkan operasi. Di Windows flag/descriptor tersebut tidak
+80-   tersedia; validasi ulang path tetap dilakukan tepat sebelum operasi, tetapi
+81-   celah TOCTOU tidak dapat ditutup sepenuhnya (batasan platform).
+

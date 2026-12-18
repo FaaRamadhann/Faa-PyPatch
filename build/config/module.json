@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "faapypatch",
+  "name": "Faa PyPatch",
+  "version": "1.0.0",
+  "versionCode": 100,
+  "author": "Faa Ramadhan",
+  "cliVersion": "2.0.2",
+  "cliEntry": "pypatch.py",
+  "moduleCliPath": "system/etc/faapypatch/pypatch.py",
+  "license": "MIT"
+}
