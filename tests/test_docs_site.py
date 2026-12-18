@@ -163,12 +163,34 @@ def test_docs_files_are_lightweight_and_self_contained() -> None:
 
     css = (DOCS / "styles.css").read_text(encoding="utf-8")
     assert "http://" not in css and "https://" not in css
+    assert "@import" not in css
     assert "@media (max-width: 960px)" in css
+    assert "@media (max-width: 640px)" in css
     assert ".sidebar-open .sidebar" in css
     assert ".toc-link.is-active" in css
     assert "prefers-reduced-motion" in css
-    assert "#060b1a" in css and "#081126" in css
+    assert "#050a18" in css and "#081226" in css
     assert "url(" not in css
+    # Night-sky atmosphere, glass surfaces, language switch, and interactive widgets.
+    for token in (
+        ".aurora",
+        ".sky::before",
+        ".site-header.is-scrolled",
+        ".lang-switch",
+        ".lang-thumb",
+        '.lang-switch[data-active-lang="en"]',
+        ".toc-search",
+        ".toc-group-label",
+        ".toc-link.is-filtered-out",
+        ".sidebar-progress",
+        ".back-to-top",
+        ".copy-button",
+        ".about-grid",
+        ".download-card.is-featured",
+        ".terminal-card",
+        ":focus-visible",
+    ):
+        assert token in css, token
 
     js = (DOCS / "script.js").read_text(encoding="utf-8")
     assert "sidebar-open" in js
@@ -178,6 +200,19 @@ def test_docs_files_are_lightweight_and_self_contained() -> None:
     assert "scroll" in js
     assert "is-active" in js
     assert "http://" not in js and "https://" not in js
+    for token in (
+        "lang-switch",
+        "data-active-lang",
+        "toc-search-input",
+        "is-filtered-out",
+        "copy-button",
+        "matchMedia",
+        "scrollY",
+        "back-to-top",
+        "reading-progress",
+        "navigator.clipboard",
+    ):
+        assert token in js, token
 
 
 def test_docs_id_and_en_pages_have_full_parity() -> None:
@@ -226,6 +261,52 @@ def test_docs_id_and_en_pages_have_full_parity() -> None:
         ]
         assert len(active_lang) == 1
         assert active_lang[0].get("hreflang") == lang
+        assert ("tentang" if lang == "id" else "about") in sections
+        assert len(sections) == 19
+
+        switch_nodes = [
+            attrs
+            for tag, attrs in page.tags
+            if tag == "div" and "lang-switch" in attrs.get("class", "").split()
+        ]
+        assert len(switch_nodes) == 1
+        assert switch_nodes[0].get("role") == "group"
+        assert switch_nodes[0].get("data-active-lang") == lang
+        switch_links = [
+            attrs
+            for attrs, _ in page.header_anchors
+            if "lang-link" in attrs.get("class", "").split()
+        ]
+        assert [attrs.get("hreflang") for attrs in switch_links] == ["id", "en"]
+        assert [text for attrs, text in page.header_anchors if "lang-link" in attrs.get("class", "").split()] == [
+            "ID",
+            "EN",
+        ]
+        assert not any(attrs.get("class") == "header-sep" for tag, attrs in page.tags if tag == "span")
+
+        groups = [
+            attrs
+            for tag, attrs in page.tags
+            if tag == "p" and "toc-group-label" in attrs.get("class", "").split()
+        ]
+        assert len(groups) == 3
+        topics = [
+            attrs
+            for tag, attrs in page.tags
+            if tag == "span" and "topic-chip" in attrs.get("class", "").split()
+        ]
+        assert len(topics) == 9
+        for widget_id in (
+            "menu-toggle",
+            "sidebar-close",
+            "toc-search-input",
+            "toc-empty",
+            "sidebar-backdrop",
+            "back-to-top",
+            "lang-switch",
+        ):
+            assert any(attrs.get("id") == widget_id for _, attrs in page.tags), widget_id
+
         assert lang in page.text
         assert "EN" in page.text
         assert "Faa PyPatch" in page.text
@@ -275,32 +356,44 @@ def test_docs_id_and_en_pages_have_full_parity() -> None:
 def test_docs_header_and_download_targets() -> None:
     id_page = parse_page(DOCS / "index.html")
     en_page = parse_page(DOCS / "en" / "index.html")
+    expected_header = {
+        "id": ["Tentang", "Unduh", "GitHub", "ID", "EN"],
+        "en": ["About", "Download", "GitHub", "ID", "EN"],
+    }
+    expected_labels = {"id": ("Tentang", "Unduh"), "en": ("About", "Download")}
 
-    for page, download_label in ((id_page, "Unduh"), (en_page, "Download")):
+    for page, lang in ((id_page, "id"), (en_page, "en")):
+        about_label, download_label = expected_labels[lang]
         header_nav = None
         for tag, attrs in page.tags:
             if tag == "nav" and attrs.get("class") == "header-nav":
                 header_nav = attrs
         assert header_nav is not None
-        header_links = [
-            (attrs, text)
-            for attrs, text in page.header_anchors
-        ]
+        header_links = list(page.header_anchors)
         texts = [text for _, text in header_links]
-        assert texts == ["ID", "EN", "Github", download_label]
-        assert any(
-            attrs.get("href", "").startswith("https://github.com/FaaRamadhann/Faa-PyPatch")
-            for attrs, text in header_links
-            if text == "Github"
+        assert texts == expected_header[lang]
+
+        by_text = {text: attrs for attrs, text in header_links}
+        assert by_text[about_label].get("href", "").startswith("#")
+        assert by_text[download_label].get("class") == "download-link"
+        assert by_text[download_label].get("href", "").startswith("#")
+        assert by_text["GitHub"].get("href", "").startswith(
+            "https://github.com/FaaRamadhann/Faa-PyPatch"
         )
+        assert by_text["GitHub"].get("target") == "_blank"
+        assert "noopener" in by_text["GitHub"].get("rel", "").split()
+        assert by_text["ID"].get("href") and by_text["EN"].get("href")
+        assert not any(attrs.get("class") == "header-sep" for tag, attrs in page.tags if tag == "span")
+
+        hrefs = {attrs.get("href") for attrs, _ in page.anchors}
+        assert (
+            "https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/"
+            "faa-pypatch_1.0.0_built-in.zip"
+        ) in hrefs
+        assert (
+            "https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/"
+            "faa-pypatch_1.0.0_single.zip"
+        ) in hrefs
         assert any(
-            attrs.get("href", "").startswith("#")
-            for attrs, text in header_links
-            if text == download_label
-        )
-        assert any(
-            attrs.get("href", "").startswith(
-                "https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/"
-            )
-            for attrs, _ in page.anchors
+            attrs.get("href", "").startswith("#") for attrs in by_text.values()
         )

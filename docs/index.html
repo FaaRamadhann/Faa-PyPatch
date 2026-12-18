@@ -5,134 +5,274 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Faa PyPatch — Modul Magisk PyPatch CLI untuk Android</title>
   <meta name="description" content="Faa PyPatch: modul Magisk/KernelSU/APatch untuk menjalankan PyPatch CLI 2.0.2 di Android. Varian Built-in dengan Python 3.14.7 arm64 dan varian Single tanpa runtime, plus file standalone.">
-  <meta name="theme-color" content="#060b1a">
+  <meta name="theme-color" content="#050a18">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Faa PyPatch — Modul Magisk PyPatch CLI untuk Android">
   <meta property="og:description" content="Modul Magisk/KernelSU/APatch dalam dua varian: Built-in dengan CPython 3.14.7 arm64 dibundel, atau Single dengan Python 3.10+ eksternal. Tersedia juga standalone_file/pypatch.py.">
+  <meta property="og:url" content="https://faaramadhann.github.io/Faa-PyPatch/">
   <link rel="canonical" href="https://faaramadhann.github.io/Faa-PyPatch/">
+  <link rel="alternate" hreflang="en" href="https://faaramadhann.github.io/Faa-PyPatch/en/">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081126'/%3E%3Cpath d='M18 22l10 10-10 10' fill='none' stroke='%2377adff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M34 42h12' stroke='%238fe3ff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
 </head>
 <body>
-  <div class="sky" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Lewati ke konten</a>
+  <div class="sky" aria-hidden="true"></div>
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 
-  <header class="site-header">
+  <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.6 4.8 18.6 5.1 18.6 5.1c.6 1.6.2 2.8.1 3.1.8.9 1.2 1.9 1.2 3.2 0 4.6-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6a11.5 11.5 0 0 0 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><rect x="4" y="16" width="16" height="5" rx="2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+    <symbol id="i-tab" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 10h16"/><path d="M9 5v5"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M13 7l4 4"/><path d="M18 3v3M21 7h-3M6 4v2M5 5h2"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="2"/><path d="M5 9v11h14V9"/><path d="M10 13h4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10"/><path d="M8 8h4a6 6 0 0 1 6 6v0"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5"/><path d="M12 17v.2"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a5 5 0 0 0-6.3 6.3L3 18l3 3 5.2-5.2a5 5 0 0 0 6.3-6.3l-3 3-3.5-3.5 3-3z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M4 7h16"/><path d="M7 7l-3 6h6L7 7zM17 7l-3 6h6l-3-6z"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+    <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4C12 4 6 9 6 17v3"/><path d="M20 4c0 8-5 13-12 13"/><path d="M4 21l9-9"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
+  </svg>
+
+  <header class="site-header" id="site-header">
     <div class="header-inner">
-      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Buka daftar isi">☰</button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Buka daftar isi"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg></button>
       <a class="brand" href="#ringkasan" aria-label="Faa PyPatch">
         <span class="brand-mark" aria-hidden="true">&gt;_</span>
-        <span>Faa <strong>PyPatch</strong></span>
+        <span class="brand-copy">
+          <span class="brand-name">Faa <strong>PyPatch</strong></span>
+          <span class="brand-meta">Modul Android · CLI 2.0.2</span>
+        </span>
       </a>
       <nav class="header-nav" aria-label="Navigasi utama">
-        <a class="lang-link is-active" href="index.html" hreflang="id" lang="id" aria-current="page">ID</a>
-        <span class="header-sep" aria-hidden="true">|</span>
-        <a class="lang-link" href="en/index.html" hreflang="en" lang="en">EN</a>
-        <span class="header-sep" aria-hidden="true">|</span>
-        <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">Github</a>
-        <span class="header-sep" aria-hidden="true">|</span>
-        <a class="download-link" href="#unduh">Unduh</a>
+        <a class="nav-link" href="#tentang"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg><span>Tentang</span></a>
+        <a class="download-link" href="#unduh"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Unduh</span></a>
+        <a class="github-link" href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg><span>GitHub</span></a>
+        <div class="lang-switch" id="lang-switch" data-active-lang="id" role="group" aria-label="Pilih bahasa">
+          <span class="lang-thumb" aria-hidden="true"></span>
+          <a class="lang-link is-active" href="index.html" hreflang="id" lang="id" aria-current="page">ID</a>
+          <a class="lang-link" href="en/index.html" hreflang="en" lang="en">EN</a>
+        </div>
       </nav>
     </div>
+    <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
   </header>
 
   <div class="page">
     <aside class="sidebar" id="sidebar" aria-label="Daftar isi">
-      <p class="sidebar-title">Daftar Isi</p>
-      <nav class="toc-nav">
-        <a class="toc-link is-active" href="#ringkasan">Ringkasan</a>
-        <a class="toc-link" href="#unduh">Unduh</a>
-        <a class="toc-link" href="#instalasi">Instalasi</a>
-        <a class="toc-link" href="#penggunaan">Penggunaan</a>
-        <a class="toc-link" href="#format-v2">Format Patch v2</a>
-        <a class="toc-link" href="#format-v1">Format Patch v1</a>
-        <a class="toc-link" href="#payload-tab">Payload &amp; TAB</a>
-        <a class="toc-link" href="#generator">Generator --custpatch</a>
-        <a class="toc-link" href="#backup">Backup Portabel</a>
-        <a class="toc-link" href="#undo">Undo</a>
-        <a class="toc-link" href="#export-import">Export &amp; Import</a>
-        <a class="toc-link" href="#reverse-info">Reverse &amp; Info</a>
-        <a class="toc-link" href="#menu">Menu Interaktif</a>
-        <a class="toc-link" href="#keamanan">Keamanan</a>
-        <a class="toc-link" href="#perubahan">Perubahan Perilaku</a>
-        <a class="toc-link" href="#keterbatasan">Keterbatasan</a>
-        <a class="toc-link" href="#build">Build &amp; Verifikasi</a>
-        <a class="toc-link" href="#lisensi">Lisensi</a>
+      <div class="sidebar-top">
+        <div>
+          <p class="sidebar-kicker">Dokumentasi</p>
+          <p class="sidebar-title">Daftar Isi</p>
+        </div>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Tutup daftar isi"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <label class="toc-search" for="toc-search-input">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input id="toc-search-input" type="search" placeholder="Cari bagian..." aria-label="Cari bagian dokumentasi" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <nav class="toc-nav" id="toc-nav" aria-label="Daftar isi">
+        <p class="toc-group-label">Mulai</p>
+        <a class="toc-link is-active" href="#ringkasan"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Ringkasan</span></a>
+        <a class="toc-link" href="#tentang"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-spark"></use></svg><span>Tentang</span></a>
+        <a class="toc-link" href="#unduh"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Unduh</span></a>
+        <a class="toc-link" href="#instalasi"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-install"></use></svg><span>Instalasi</span></a>
+        <p class="toc-group-label">Panduan CLI</p>
+        <a class="toc-link" href="#penggunaan"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-terminal"></use></svg><span>Penggunaan</span></a>
+        <a class="toc-link" href="#format-v2"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-layers"></use></svg><span>Format Patch v2</span></a>
+        <a class="toc-link" href="#format-v1"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-file"></use></svg><span>Format Patch v1</span></a>
+        <a class="toc-link" href="#payload-tab"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-tab"></use></svg><span>Payload & TAB</span></a>
+        <a class="toc-link" href="#generator"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-wand"></use></svg><span>Generator --custpatch</span></a>
+        <a class="toc-link" href="#backup"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-archive"></use></svg><span>Backup Portabel</span></a>
+        <a class="toc-link" href="#undo"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-undo"></use></svg><span>Undo</span></a>
+        <a class="toc-link" href="#export-import"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-swap"></use></svg><span>Export & Import</span></a>
+        <a class="toc-link" href="#reverse-info"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-code"></use></svg><span>Reverse & Info</span></a>
+        <a class="toc-link" href="#menu"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-sliders"></use></svg><span>Menu Interaktif</span></a>
+        <p class="toc-group-label">Referensi</p>
+        <a class="toc-link" href="#keamanan"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-shield"></use></svg><span>Keamanan</span></a>
+        <a class="toc-link" href="#perubahan"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-git"></use></svg><span>Perubahan Perilaku</span></a>
+        <a class="toc-link" href="#keterbatasan"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>Keterbatasan</span></a>
+        <a class="toc-link" href="#build"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-wrench"></use></svg><span>Build & Verifikasi</span></a>
+        <a class="toc-link" href="#lisensi"><svg class="icon toc-icon" aria-hidden="true"><use href="#i-scale"></use></svg><span>Lisensi</span></a>
       </nav>
+      <p class="toc-empty" id="toc-empty" hidden>Tidak ada bagian yang cocok.</p>
+      <div class="sidebar-progress" aria-hidden="true">
+        <div class="sidebar-progress-head"><span>Progres baca</span><span id="reading-progress-label">0%</span></div>
+        <div class="progress-track"><span id="reading-progress-fill"></span></div>
+      </div>
+      <a class="sidebar-cta" href="#unduh">
+        <span class="sidebar-cta-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+        <span><strong>Unduh Faa PyPatch</strong><small>v1.0.0 · MIT</small></span>
+      </a>
     </aside>
-    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Tutup daftar isi" aria-hidden="true"></button>
+    <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Tutup" aria-hidden="true"></button>
 
     <main class="content" id="main">
       <section class="section hero" id="ringkasan">
-        <p class="eyebrow">Magisk · KernelSU · APatch</p>
-        <h1>PyPatch CLI di Android, <span>tanpa ribet runtime.</span></h1>
-        <p class="lede">
-          <strong>Faa PyPatch</strong> membungkus PyPatch CLI 2.0.2 menjadi modul
-          systemless dengan dua pilihan: <strong>Built-in</strong> yang membawa
-          CPython 3.14.7 arm64 privat beserta standard library, atau
-          <strong>Single</strong> yang memakai Python 3.10+ dari modul luar.
-          Tidak ada patching otomatis, tidak ada service boot, dan tidak menimpa
-          utilitas bawaan ROM.
-        </p>
-        <ul class="pills">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Magisk · KernelSU · APatch</p>
+          <h1>PyPatch CLI di Android, <span>tanpa ribet runtime.</span></h1>
+          <p class="lede"><strong>Faa PyPatch</strong> membungkus PyPatch CLI 2.0.2 menjadi modul systemless dengan dua pilihan: <strong>Built-in</strong> yang membawa CPython 3.14.7 arm64 privat beserta standard library, atau <strong>Single</strong> yang memakai Python 3.10+ dari modul luar. Tidak ada patching otomatis, tidak ada service boot, dan tidak menimpa utilitas bawaan ROM.</p>
+          <ul class="pills">
           <li>Modul v1.0.0</li>
           <li>PyPatch CLI 2.0.2</li>
           <li>versionCode 100</li>
           <li>MIT © 2026 Faa Ramadhan</li>
           <li>Standalone file tersedia</li>
-        </ul>
-        <div class="actions">
-          <a class="btn btn-primary" href="#unduh">Unduh modul</a>
-          <a class="btn" href="#instalasi">Cara instalasi</a>
-          <a class="btn" href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
+          </ul>
+          <div class="actions">
+            <a class="btn btn-primary" href="#unduh"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Unduh modul</span></a>
+            <a class="btn btn-ghost" href="#instalasi"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg><span>Cara instalasi</span></a>
+            <a class="btn btn-ghost" href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg><span>standalone_file/pypatch.py</span></a>
+          </div>
+          <div class="hero-stats" aria-label="Ringkasan rilis">
+          <div><strong>1.0.0</strong><span>Modul</span></div>
+          <div><strong>2.0.2</strong><span>PyPatch CLI</span></div>
+          <div><strong>3.14.7</strong><span>CPython arm64</span></div>
+          <div><strong>MIT</strong><span>Lisensi</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="terminal-card" role="group" aria-label="Contoh penggunaan PyPatch CLI">
+            <div class="terminal-bar">
+              <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="terminal-title">pypatch@android</span>
+              <button class="copy-button icon-only" type="button" data-copy-target="hero-command" aria-label="Salin contoh perintah" title="Salin contoh perintah">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+              </button>
+            </div>
+            <pre class="terminal-body"><code id="hero-command"><span class="t-prompt">$</span> pypatch --version
+<span class="t-output">PyPatch CLI 2.0.2</span>
+<span class="t-prompt">$</span> pypatch apply patch.pypatch -d /sdcard/proyek
+<span class="t-success">✓ patch diterapkan · backup_001 tersimpan</span></code></pre>
+            <div class="terminal-footer"><span class="status-dot" aria-hidden="true"></span><span>Runtime siap · tanpa service boot</span></div>
+          </div>
+          <div class="floating-card floating-builtin"><span class="floating-label">Built-in</span><strong>CPython 3.14.7</strong></div>
+          <div class="floating-card floating-single"><span class="floating-label">Single</span><strong>±50 KiB</strong></div>
         </div>
       </section>
 
-      <section class="section" id="unduh">
-        <h2>Unduh</h2>
-        <p>
-          Pilih <strong>satu</strong> ZIP sesuai kebutuhan. Setiap rilis
-          menyertakan checksum SHA-256 di halaman rilis dan
-          <code>dist/SHA256SUMS.txt</code> pada hasil build lokal.
-        </p>
-        <div class="cards">
-          <div class="card">
+      <section class="section reveal about-section" id="tentang">
+        <div class="section-heading">
+          <p class="section-kicker">Tentang proyek</p>
+          <h2>PyPatch CLI yang rapi di Android</h2>
+          <p>Faa PyPatch adalah proyek open-source yang dibuat untuk membuat alur patch teks di Android lebih bersih, aman, dan bisa diulang. Kode modul, build system, CLI, dan dokumentasi tersedia terbuka di GitHub.</p>
+        </div>
+        <div class="about-grid">
+          <article class="about-card">
+            <span class="about-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+            <h3>Systemless &amp; aman</h3>
+            <p>Berjalan dari mount systemless modul, tanpa service boot, dan hanya menulis di area milik modul atau target proyek yang kamu pilih.</p>
+          </article>
+          <article class="about-card">
+            <span class="about-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <h3>Dua varian, satu CLI</h3>
+            <p>Pilih Built-in dengan CPython privat untuk perangkat arm64, atau Single yang ringan dan memakai Python 3.10+ dari modul eksternal.</p>
+          </article>
+          <article class="about-card">
+            <span class="about-icon"><svg class="icon" aria-hidden="true"><use href="#i-git"></use></svg></span>
+            <h3>Terbuka &amp; transparan</h3>
+            <p>Lisensi MIT, build deterministik, checksum SHA-256, dan test otomatis untuk menjaga perilaku CLI serta keamanan packaging.</p>
+          </article>
+        </div>
+        <div class="about-meta">
+          <div><span>Pembuat</span><strong>Faa Ramadhan</strong></div>
+          <div><span>Versi modul</span><strong>1.0.0</strong></div>
+          <div><span>Versi CLI</span><strong>2.0.2</strong></div>
+          <div><span>Lisensi</span><strong>MIT</strong></div>
+        </div>
+        <div class="topic-list" aria-label="Topik proyek">
+          <span class="topic-label">Topik proyek</span>
+          <span class="topic-chip">#magisk</span>
+          <span class="topic-chip">#kernelsu</span>
+          <span class="topic-chip">#apatch</span>
+          <span class="topic-chip">#android</span>
+          <span class="topic-chip">#python</span>
+          <span class="topic-chip">#pypatch</span>
+          <span class="topic-chip">#systemless</span>
+          <span class="topic-chip">#root</span>
+          <span class="topic-chip">#cli</span>
+        </div>
+        <div class="about-links">
+          <a class="btn btn-ghost" href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg><span>Repository</span></a>
+          <a class="btn btn-ghost" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Releases</span></a>
+          <a class="btn btn-ghost" href="https://github.com/FaaRamadhann" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg><span>Faa Ramadhan</span></a>
+        </div>
+      </section>
+
+      <section class="section reveal" id="unduh">
+        <div class="section-heading">
+          <p class="section-kicker">Rilis v1.0.0</p>
+          <h2>Unduh</h2>
+          <p>Pilih <strong>satu</strong> ZIP sesuai kebutuhan. Setiap rilis menyertakan checksum SHA-256 di halaman rilis dan <code>dist/SHA256SUMS.txt</code> pada hasil build lokal.</p>
+        </div>
+        <div class="cards download-cards">
+          <article class="card download-card is-featured">
+            <div class="card-top">
+              <span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg></span>
+              <span class="card-badge">Direkomendasikan</span>
+            </div>
             <h3>Built-in</h3>
-            <p class="meta">faa-pypatch_1.0.0_built-in.zip · arm64-v8a · ±11 MiB</p>
-            <p>
-              Membundel CPython 3.14.7 arm64 dan standard library secara privat
-              di <code>/system/lib64/faapypatch</code>. Tidak butuh modul Python
-              lain dan tidak memasang <code>/system/bin/python3</code>.
-            </p>
-            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_built-in.zip">Unduh Built-in</a></p>
-          </div>
-          <div class="card">
+            <p class="meta">faa-pypatch_1.0.0_built-in.zip</p>
+            <ul class="chips"><li>arm64-v8a</li><li>±11 MiB</li><li>CPython 3.14.7</li></ul>
+            <p>Membundel CPython 3.14.7 arm64 dan standard library secara privat di <code>/system/lib64/faapypatch</code>. Tidak butuh modul Python lain dan tidak memasang <code>/system/bin/python3</code>.</p>
+            <ul class="feature-list">
+              <li>Runtime privat + standard library lengkap</li>
+              <li>Tidak butuh modul Python lain</li>
+              <li>Tidak memasang <code>/system/bin/python3</code></li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_built-in.zip">Unduh Built-in<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></a>
+          </article>
+          <article class="card download-card">
+            <div class="card-top">
+              <span class="card-icon card-icon-single"><svg class="icon" aria-hidden="true"><use href="#i-feather"></use></svg></span>
+            </div>
             <h3>Single</h3>
-            <p class="meta">faa-pypatch_1.0.0_single.zip · ±50 KiB</p>
-            <p>
-              Tanpa runtime. Memakai Python 3.10+ dari <strong>Faa Magisk
-              Python</strong> (<code>faapython</code>) atau <strong>Faa
-              Python3</strong> (<code>faapythn</code>) — pasang salah satu saja.
-            </p>
-            <p><a class="btn btn-primary" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_single.zip">Unduh Single</a></p>
+            <p class="meta">faa-pypatch_1.0.0_single.zip</p>
+            <ul class="chips"><li>Tanpa runtime</li><li>±50 KiB</li><li>Python 3.10+</li></ul>
+            <p>Tanpa runtime. Memakai Python 3.10+ dari <strong>Faa Magisk Python</strong> (<code>faapython</code>) atau <strong>Faa Python3</strong> (<code>faapythn</code>) — pasang salah satu saja.</p>
+            <ul class="feature-list">
+              <li>Memanfaatkan modul Python eksternal</li>
+              <li>Validasi interpreter &amp; standard library</li>
+              <li>Arsitektur mengikuti Python eksternal</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="https://github.com/FaaRamadhann/Faa-PyPatch/releases/latest/download/faa-pypatch_1.0.0_single.zip">Unduh Single<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></a>
+          </article>
+        </div>
+        <div class="callout standalone-callout">
+          <span class="callout-icon"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></span>
+          <div class="callout-body">
+            <strong>Hanya butuh file CLI?</strong>
+            <p>Ambil <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a> (<a href="https://raw.githubusercontent.com/FaaRamadhann/Faa-PyPatch/main/standalone_file/pypatch.py" target="_blank" rel="noopener">raw</a>). File ini identik dengan <code>pypatch.py</code> dan hanya membutuhkan Python 3.10+ standard library.</p>
           </div>
         </div>
-        <div class="callout">
-          <strong>Hanya butuh file CLI?</strong> Ambil
-          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/standalone_file/pypatch.py" target="_blank" rel="noopener">standalone_file/pypatch.py</a>
-          (<a href="https://raw.githubusercontent.com/FaaRamadhann/Faa-PyPatch/main/standalone_file/pypatch.py" target="_blank" rel="noopener">raw</a>).
-          File ini identik dengan <code>pypatch.py</code> dan hanya membutuhkan
-          Python 3.10+ standard library.
-        </div>
-        <p class="small">
-          Semua rilis:
-          <a href="https://github.com/FaaRamadhann/Faa-PyPatch/releases" target="_blank" rel="noopener">github.com/FaaRamadhann/Faa-PyPatch/releases</a>.
-          Build sendiri: <code>python build/build.py</code> → dua ZIP di <code>dist/</code>.
-        </p>
+        <p class="small">Semua rilis: <a href="https://github.com/FaaRamadhann/Faa-PyPatch/releases" target="_blank" rel="noopener">github.com/FaaRamadhann/Faa-PyPatch/releases</a>. Build sendiri: <code>python build/build.py</code> → dua ZIP di <code>dist/</code>.</p>
       </section>
 
-      <section class="section" id="instalasi">
+      <section class="section reveal" id="instalasi">
         <h2>Instalasi</h2>
         <ol>
           <li>Pasang <strong>satu</strong> ZIP lewat aplikasi Magisk, KernelSU, atau APatch.</li>
@@ -165,7 +305,7 @@
         </div>
       </section>
 
-      <section class="section" id="penggunaan">
+      <section class="section reveal" id="penggunaan">
         <h2>Penggunaan</h2>
         <p>
           Semua perintah CLI PyPatch dipertahankan. Di modul, jalankan dengan
@@ -217,7 +357,7 @@ pypatch undo latest -d /sdcard/proyek --dry-run
 pypatch undo latest -d /sdcard/proyek</code></pre>
       </section>
 
-      <section class="section" id="format-v2">
+      <section class="section reveal" id="format-v2">
         <h2>Format Patch v2</h2>
 <pre><code># pypatch v2
 --- path/relatif.c
@@ -241,7 +381,7 @@ pypatch undo latest -d /sdcard/proyek</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="format-v1">
+      <section class="section reveal" id="format-v1">
         <h2>Format Patch v1 (kompatibel)</h2>
 <pre><code># pypatch v1
 --- path/relatif.txt
@@ -259,7 +399,7 @@ pypatch undo latest -d /sdcard/proyek</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="payload-tab">
+      <section class="section reveal" id="payload-tab">
         <h2>Payload, Whitespace, dan TAB</h2>
         <ul>
           <li>Teks operasi dipertahankan byte-per-byte: spasi awal/akhir, TAB, baris kosong, encoding UTF-8 / UTF-8 BOM / UTF-16 BOM, newline LF/CRLF, dan ada/tidaknya newline akhir.</li>
@@ -270,7 +410,7 @@ pypatch undo latest -d /sdcard/proyek</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="generator">
+      <section class="section reveal" id="generator">
         <h2>Generator <code>--custpatch</code></h2>
 <pre><code>pypatch --custpatch drivers/example.c 100 120 contoh.pypatch
 pypatch -cp drivers/example.c 100 120 contoh_v2.pypatch --version 2
@@ -284,7 +424,7 @@ pypatch -cp drivers/example.c 100 120 contoh.pypatch --context 3</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="backup">
+      <section class="section reveal" id="backup">
         <h2>Backup Portabel</h2>
 <pre><code>.pypatch-backup/
   backup_001/
@@ -299,7 +439,7 @@ pypatch -cp drivers/example.c 100 120 contoh.pypatch --context 3</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="undo">
+      <section class="section reveal" id="undo">
         <h2>Undo</h2>
 <pre><code>pypatch undo                       # backup terbaru
 pypatch undo backup_001
@@ -313,7 +453,7 @@ pypatch undo backup_001 --force</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="export-import">
+      <section class="section reveal" id="export-import">
         <h2>Export &amp; Import Backup</h2>
 <pre><code>pypatch backup export backup_001 arsip.zip
 pypatch backup import arsip.zip</code></pre>
@@ -325,7 +465,7 @@ pypatch backup import arsip.zip</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="reverse-info">
+      <section class="section reveal" id="reverse-info">
         <h2>Reverse &amp; Info</h2>
 <pre><code>pypatch reverse asli.pypatch balik.pypatch
 pypatch reverse asli.pypatch --stdout
@@ -338,7 +478,7 @@ pypatch info asli.pypatch --json</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="menu">
+      <section class="section reveal" id="menu">
         <h2>Menu Interaktif</h2>
         <p>
           <code>pypatch backup</code> tanpa subperintah membuka menu interaktif di
@@ -348,7 +488,7 @@ pypatch info asli.pypatch --json</code></pre>
         </p>
       </section>
 
-      <section class="section" id="keamanan">
+      <section class="section reveal" id="keamanan">
         <h2>Jaminan Keamanan dan Integritas</h2>
         <ul>
           <li><strong>Path aman:</strong> path absolut, traversal <code>..</code>, UNC, drive letter, alternate data stream <code>:</code>, nama perangkat Windows, komponen berakhiran spasi/titik, dan symlink ditolak; target selalu di dalam <code>-d</code>.</li>
@@ -363,7 +503,7 @@ pypatch info asli.pypatch --json</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="perubahan">
+      <section class="section reveal" id="perubahan">
         <h2>Perubahan Perilaku (Breaking)</h2>
         <ul>
           <li>Header wajib <code># pypatch v1</code> atau <code># pypatch v2</code>; header lain ditolak.</li>
@@ -374,7 +514,7 @@ pypatch info asli.pypatch --json</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="keterbatasan">
+      <section class="section reveal" id="keterbatasan">
         <h2>Keterbatasan yang Diketahui</h2>
         <ul>
           <li>File biner bukan target patch teks.</li>
@@ -388,7 +528,7 @@ pypatch info asli.pypatch --json</code></pre>
         </ul>
       </section>
 
-      <section class="section" id="build">
+      <section class="section reveal" id="build">
         <h2>Build &amp; Verifikasi</h2>
 <pre><code>python build/build.py                 # build kedua varian ke dist/
 python build/build.py --check         # validasi tanpa menulis ZIP
@@ -414,7 +554,7 @@ python -m ruff check build tests</code></pre>
         </p>
       </section>
 
-      <section class="section" id="lisensi">
+      <section class="section reveal" id="lisensi">
         <h2>Lisensi &amp; Kredit</h2>
         <ul>
           <li>Kode modul, build system, dokumentasi, dan PyPatch CLI: <strong>MIT License</strong>, Copyright (c) 2026 Faa Ramadhan. Lihat <a href="https://github.com/FaaRamadhann/Faa-PyPatch/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>.</li>
@@ -425,14 +565,23 @@ python -m ruff check build tests</code></pre>
     </main>
   </div>
 
+  <button class="back-to-top" id="back-to-top" type="button" aria-label="Kembali ke atas"><svg class="icon" aria-hidden="true"><use href="#i-arrow-up"></use></svg></button>
+
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <span>Faa PyPatch v1.0.0 · PyPatch CLI 2.0.2 · MIT © 2026 Faa Ramadhan</span>
-      <span>
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <div>
+          <strong>Faa PyPatch</strong>
+          <span>v1.0.0 · PyPatch CLI 2.0.2 · MIT · 2026 Faa Ramadhan</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Tautan footer">
         <a href="https://github.com/FaaRamadhann/Faa-PyPatch" target="_blank" rel="noopener">GitHub</a>
-        · <a href="#ringkasan">Kembali ke atas</a>
-        · <a href="en/index.html" hreflang="en" lang="en">English</a>
-      </span>
+        <a href="#tentang">Tentang</a>
+        <a href="#ringkasan">Kembali ke atas</a>
+        <a href="en/index.html" hreflang="en" lang="en">English</a>
+      </nav>
     </div>
   </footer>
 </body>
